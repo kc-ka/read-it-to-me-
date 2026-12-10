@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прочитай мне</title>
+<meta name="description" content="Сфотографируй задание, обведи текст рамкой — и приложение прочитает его вслух с подсветкой слов и нужной скоростью.">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Прочитай мне">
+<style>
+@font-face{font-family:"Andika";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/andika-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Andika";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/andika-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/andika-cyrillic-700-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/andika-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/golos-text-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/golos-text-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/golos-text-cyrillic-600-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/golos-text-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/golos-text-cyrillic-700-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/golos-text-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+<style>
+/* VOICE: calm and friendly, few words, big targets; a tool used in class
+   IDEA: a school worksheet with a ballpoint pen and a highlighter
+   PICTURE: the photo with a yellow marker frame; then the text on tinted paper, the spoken word under a marker
+   COLOUR and TYPE: ballpoint-blue band, white paper, highlighter yellow; Golos Text for the interface, Andika for reading
+   LAYOUT: one column up to 760px, blue band on top, the working area, a fixed player at the bottom */
+:root{color-scheme:light dark;--bg:#fff;--ink:#16181d;--mut:#596073;--pen:#1d4ed8;--on-pen:#fff;--band:#1d4ed8;--line:#e0e4ed;--soft:#f1f4fa;--warn:#b42318;--mark:#ffe03d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121419;--ink:#eceae4;--mut:#a3a9b7;--pen:#86a6ff;--on-pen:#0b1433;--band:#1a379a;--line:#2a2f3b;--soft:#1b1f28;--warn:#ffb4a8}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121419;--ink:#eceae4;--mut:#a3a9b7;--pen:#86a6ff;--on-pen:#0b1433;--band:#1a379a;--line:#2a2f3b;--soft:#1b1f28;--warn:#ffb4a8}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m4 18 5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="15.5" cy="9" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><rect x="5" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M19 7v10a.8.8 0 0 1-1.2.7l-8.3-5a.8.8 0 0 1 0-1.4l8.3-5A.8.8 0 0 1 19 7z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><rect x="16.4" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M5 7v10a.8.8 0 0 0 1.2.7l8.3-5a.8.8 0 0 0 0-1.4l-8.3-5A.8.8 0 0 0 5 7z" fill="currentColor"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+ </defs>
+</svg>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
+.top svg{width:28px;height:28px;color:var(--mark);flex:none}
+.top b{font-size:20px;font-weight:700;flex:1}
+.ui-lang{min-height:44px;min-width:52px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:12px;font-weight:600;cursor:pointer}
+</style>
+<header class="top"><div class="wrap">
+ <svg aria-hidden="true"><use href="#i-spk"/></svg>
+ <b data-t="app">Прочитай мне</b>
+ <button class="ui-lang" id="uiLang" type="button">EN</button>
+</div></header>
+
+<style>
+.view{padding-bottom:32px}
+h1{font-size:clamp(26px,6.4vw,36px);line-height:1.12;margin:6px 0 10px;text-wrap:balance;letter-spacing:-.01em}
+.lead{font-size:17px;color:var(--mut);margin:0 0 22px;max-width:60ch}
+.hero{background:var(--soft);border-radius:22px;margin:18px 0 22px;padding:10px 8px;display:flex;justify-content:center}
+.hero svg{width:100%;max-width:460px;height:auto;display:block}
+.lbl{display:block;font-size:14px;font-weight:600;color:var(--mut);margin:0 0 8px}
+.field{margin:0 0 20px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1 1 0;min-height:46px;padding:8px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.seg button[aria-checked=true]{background:var(--pen);color:var(--on-pen);border-color:var(--pen)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:10px 18px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;position:relative;text-align:center}
+.btn:focus-within{outline:3px solid var(--pen);outline-offset:2px}
+.btn.primary{background:var(--pen);color:var(--on-pen);border-color:var(--pen)}
+.btn.big{min-height:66px;font-size:19px;width:100%;border-radius:18px}
+.btn svg{width:24px;height:24px;flex:none}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.55;cursor:default}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.row2 .btn{width:100%;padding:10px 8px;gap:8px;font-size:15px}
+.last{margin-top:10px;width:100%}
+.err{color:var(--warn);font-weight:600;margin:14px 0 0}
+</style>
+<main>
+<section id="vStart" class="view"><div class="wrap">
+ <div class="hero">
+  <svg viewBox="0 0 400 236" role="img" data-ta="illAlt" aria-label="Лист с заданием, рамка вокруг строк и динамик">
+   <ellipse cx="180" cy="224" rx="122" ry="8" fill="#000" opacity=".09"/>
+   <g transform="rotate(-4 180 118)">
+    <rect x="80" y="16" width="200" height="200" rx="10" fill="#fff" stroke="#d6dbe6" stroke-width="1.5"/>
+    <rect x="100" y="36" width="92" height="10" rx="5" fill="#1d4ed8" opacity=".85"/>
+    <rect x="98" y="93" width="62" height="16" rx="3" fill="#ffe03d"/>
+    <g fill="#c6ccd9">
+     <rect x="100" y="64" width="160" height="7" rx="3.5"/><rect x="100" y="80" width="138" height="7" rx="3.5"/>
+     <rect x="100" y="97" width="156" height="7" rx="3.5"/><rect x="100" y="113" width="122" height="7" rx="3.5"/>
+     <rect x="100" y="146" width="150" height="7" rx="3.5"/><rect x="100" y="162" width="132" height="7" rx="3.5"/>
+     <rect x="100" y="178" width="156" height="7" rx="3.5"/><rect x="100" y="194" width="94" height="7" rx="3.5"/>
+    </g>
+    <rect x="90" y="88" width="180" height="42" rx="6" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="9 6"/>
+    <g fill="#fff" stroke="#1d4ed8" stroke-width="3"><circle cx="90" cy="88" r="6"/><circle cx="270" cy="88" r="6"/><circle cx="90" cy="130" r="6"/><circle cx="270" cy="130" r="6"/></g>
+   </g>
+   <circle cx="328" cy="110" r="36" fill="#1d4ed8"/>
+   <circle cx="328" cy="110" r="36" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+   <path d="M312 101h8l12-10v38l-12-10h-8z" fill="#fff"/>
+   <path d="M372 94a23 23 0 0 1 0 32M384 82a38 38 0 0 1 0 56" fill="none" stroke="#ffd400" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+ </div>
+ <h1 data-t="startTitle">Сфотографируй задание и обведи текст рамкой</h1>
+ <p class="lead" data-t="startLead">Я прочитаю его вслух и подсвечу каждое слово, пока читаю. Скорость можно менять.</p>
+ <div class="field"><span class="lbl" data-t="langLbl">Язык текста</span><div class="seg" data-seg="lang" role="radiogroup"></div></div>
+ <label class="btn big primary"><input type="file" accept="image/*" capture="environment" class="vh" id="inCam"><svg aria-hidden="true"><use href="#i-cam"/></svg><span data-t="camera">Сфотографировать</span></label>
+ <div class="row2">
+  <label class="btn"><input type="file" accept="image/*" class="vh" id="inGal"><svg aria-hidden="true"><use href="#i-img"/></svg><span data-t="gallery">Выбрать фото</span></label>
+  <button class="btn" type="button" id="btnType"><svg aria-hidden="true"><use href="#i-type"/></svg><span data-t="typeText">Ввести текст</span></button>
+ </div>
+ <button class="btn last" type="button" id="btnLast" hidden><span data-t="lastText">Открыть прошлый текст</span></button>
+ <p class="err" id="startErr" role="alert" hidden></p>
+</div></section>
+
+<style>
+.hint{font-size:16px;margin:14px 0 12px;line-height:1.45}
+.stageWrap{background:#0e1014;padding:14px 12px;display:flex;justify-content:center}
+.stage{position:relative;display:inline-block;max-width:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:6px;line-height:0;cursor:crosshair}
+.stage canvas{display:block;max-width:100%;max-height:56vh;width:auto;height:auto}
+.box{position:absolute;border:3px solid var(--mark);border-radius:4px;box-shadow:0 0 0 100vmax rgba(8,10,16,.55);cursor:move}
+.box i{position:absolute;width:44px;height:44px;margin:-22px;display:grid;place-items:center}
+.box i::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--mark);box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.box i[data-h=nw]{left:0;top:0;cursor:nwse-resize}.box i[data-h=ne]{right:0;top:0;cursor:nesw-resize}
+.box i[data-h=sw]{left:0;bottom:0;cursor:nesw-resize}.box i[data-h=se]{right:0;bottom:0;cursor:nwse-resize}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px auto 18px}
+#btnRead{margin-top:14px}
+.tools .btn{padding:8px 6px;font-size:15px;gap:6px;flex-direction:column;min-height:64px}
+.busy{margin-top:16px}
+.busy p{margin:8px 0 0;color:var(--mut)}
+.bar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:var(--pen);border-radius:5px;transition:width .25s}
+.bar.ind i{width:35%;animation:ind 1.3s ease-in-out infinite}
+@keyframes ind{from{transform:translateX(-110%)}to{transform:translateX(300%)}}
+</style>
+<section id="vSel" class="view" hidden>
+ <div class="wrap"><p class="hint" data-t="selHint">Обведи пальцем текст, который нужно прочитать. Рамку можно двигать и тянуть за углы.</p></div>
+ <div class="stageWrap"><div class="stage" id="stage"><canvas id="src" width="4" height="3"></canvas><div class="box" id="box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>
+ <div class="wrap">
+  <button class="btn big primary" type="button" id="btnRead"><svg aria-hidden="true"><use href="#i-play"/></svg><span data-t="readSel">Прочитать выделенное</span></button>
+  <div class="busy" id="busy" hidden aria-live="polite"><div class="bar" id="bar"><i id="barFill"></i></div><p id="busyTxt"></p></div>
+  <p class="err" id="selErr" role="alert" hidden></p>
+  <div class="tools">
+   <button class="btn" type="button" id="btnRot"><svg aria-hidden="true"><use href="#i-rot"/></svg><span data-t="rotate">Повернуть</span></button>
+   <button class="btn" type="button" id="btnAll"><svg aria-hidden="true"><use href="#i-full"/></svg><span data-t="whole">Весь лист</span></button>
+   <label class="btn"><input type="file" accept="image/*" capture="environment" class="vh" id="inCam2"><svg aria-hidden="true"><use href="#i-cam"/></svg><span data-t="newPhoto">Новое фото</span></label>
+  </div>
+  <div class="field"><span class="lbl" data-t="langLbl">Язык текста</span><div class="seg" data-seg="lang" role="radiogroup"></div></div>
+ </div>
+</section>
+
+<style>
+#vRead{padding-bottom:190px}
+.rtools{display:flex;flex-wrap:wrap;gap:8px;margin:16px auto 12px}
+.rtools .btn{min-height:46px;padding:8px 14px;font-size:15px}
+.look{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 auto 12px}
+.sizes{display:flex;gap:6px}
+.sizes button{min-width:52px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-family:Andika,sans-serif;cursor:pointer}
+.tints{display:flex;gap:8px;align-items:center}
+.tints button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);cursor:pointer;padding:0}
+.tints button[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pen)}
+.paper{--fs:26px;background:#fff;color:#16181d;border-radius:18px;padding:22px 20px;font:400 var(--fs)/1.75 Andika,"Golos Text",system-ui,sans-serif;letter-spacing:.02em;word-spacing:.12em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.paper p{margin:0 0 .9em}.paper p:last-child{margin:0}
+.txt .s{border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+.txt .s.on{background:rgba(29,78,216,.13)}
+.txt .w{border-radius:4px;cursor:pointer}
+.txt .w.on{background:var(--mark);box-shadow:0 0 0 3px var(--mark)}
+.txt .empty{color:#596073;font-family:"Golos Text",sans-serif;font-size:18px}
+.paper textarea{display:block;width:100%;min-height:44vh;font:inherit;line-height:1.5;color:#16181d;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);border-radius:12px;padding:12px;resize:vertical}
+.tip{color:var(--mut);font-size:15px;margin:10px 0 16px}
+details.voice{border:1.5px solid var(--line);border-radius:14px;padding:0 14px}
+details.voice summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details.voice[open]{padding-bottom:14px}
+details.voice select{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.player{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -10px 28px rgba(0,0,0,.08);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.player .wrap{display:grid;gap:10px}
+.speeds{display:flex;align-items:center;gap:10px}
+.speeds .lbl{margin:0;flex:none}
+.speeds .seg{flex:1}
+.speeds .seg button{min-height:42px;padding:6px 2px;font-size:15px}
+.transport{display:flex;justify-content:center;align-items:center;gap:26px}
+.round{width:58px;height:58px;border-radius:50%;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+.round svg{width:26px;height:26px}
+.round.play{width:78px;height:78px;background:var(--pen);color:var(--on-pen);border:0;box-shadow:0 6px 18px rgba(29,78,216,.35)}
+.round.play svg{width:36px;height:36px}
+@media (min-width:700px){.player .wrap{grid-template-columns:minmax(0,1fr) auto;align-items:center}.transport{order:2}}
+@media (max-width:380px){.speeds .lbl{display:none}}
+</style>
+<section id="vRead" class="view" hidden>
+ <div class="wrap rtools">
+  <button class="btn" type="button" id="btnBack"><svg aria-hidden="true"><use href="#i-back"/></svg><span id="backLbl">К фото</span></button>
+  <button class="btn" type="button" id="btnEdit"><svg aria-hidden="true"><use href="#i-type"/></svg><span id="editLbl" data-t="edit">Исправить текст</span></button>
+ </div>
+ <div class="wrap look">
+  <div class="sizes"><button type="button" id="fMinus" data-ta="smaller" aria-label="Мельче">A−</button><button type="button" id="fPlus" data-ta="bigger" aria-label="Крупнее">A+</button></div>
+  <div class="tints" id="tints" role="radiogroup" data-ta="bgLbl" aria-label="Фон"></div>
+ </div>
+ <div class="wrap">
+  <div class="paper" id="paper"><div class="txt" id="txt" lang="en"></div><textarea id="ed" hidden data-tp="edPh" placeholder="Вставь или напечатай текст"></textarea></div>
+  <p class="tip" id="tip" data-t="tapTip">Нажми на слово, и я прочитаю только его.</p>
+  <p class="err" id="voiceErr" role="alert" hidden></p>
+  <details class="voice"><summary data-t="voiceSum">Голос и язык</summary>
+   <div class="field"><span class="lbl" data-t="langLbl">Язык текста</span><div class="seg" data-seg="lang" role="radiogroup"></div></div>
+   <label class="lbl" for="voiceSel" data-t="voiceLbl">Голос</label>
+   <select id="voiceSel"></select>
+  </details>
+ </div>
+ <div class="player">
+  <div class="wrap">
+   <div class="speeds"><span class="lbl" data-t="speed">Скорость</span><div class="seg" data-seg="speed" role="radiogroup" data-ta="speed" aria-label="Скорость"></div></div>
+   <div class="transport">
+    <button class="round" type="button" id="bPrev" data-ta="prev" aria-label="Предыдущее предложение"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <button class="round play" type="button" id="bPlay" aria-label="Читать"><svg aria-hidden="true"><use id="playUse" href="#i-play"/></svg></button>
+    <button class="round" type="button" id="bNext" data-ta="next" aria-label="Следующее предложение"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+
+<script src="tess/tesseract.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const store={
+  get(k,d){try{const v=localStorage.getItem('pm.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('pm.'+k,JSON.stringify(v))}catch(e){}}
+};
+const LANGS=[{id:'eng',bcp:'en',def:'en-US',name:'English'},{id:'rus',bcp:'ru',def:'ru-RU',name:'Русский'},{id:'spa',bcp:'es',def:'es-ES',name:'Español'}];
+const LANG_BYTES={eng:2952873,rus:2679598,spa:2100190};
+const SPEEDS=[0.5,0.75,1,1.25,1.5];
+const TINTS=['#ffffff','#fbf1d3','#dbeafb','#fbe1ea','#dcf2e3'];
+const T={
+ru:{app:'Прочитай мне',startTitle:'Сфотографируй задание и обведи текст рамкой',startLead:'Я прочитаю его вслух и подсвечу каждое слово, пока читаю. Скорость можно менять.',langLbl:'Язык текста',camera:'Сфотографировать',gallery:'Выбрать фото',typeText:'Ввести текст',lastText:'Открыть прошлый текст',illAlt:'Лист с заданием, рамка вокруг строк и динамик',
+selHint:'Обведи пальцем текст, который нужно прочитать. Рамку можно двигать и тянуть за углы.',rotate:'Повернуть',whole:'Весь лист',newPhoto:'Новое фото',readSel:'Прочитать выделенное',
+prep:'Запускаю распознавание…',dict:'Загружаю словарь: {a} из {b} МБ. В первый раз это дольше',recog:'Распознаю текст…',
+noText:'Текст не нашёлся. Обведи рамку поточнее или сфотографируй ближе при хорошем свете.',ocrFail:'Не получилось распознать текст. Проверь интернет и попробуй ещё раз.',badImg:'Не получилось открыть фото. Попробуй другое.',
+back:'К фото',home:'В начало',edit:'Исправить текст',done:'Готово',smaller:'Мельче',bigger:'Крупнее',bgLbl:'Фон',tints:['Белый','Кремовый','Голубой','Розовый','Мятный'],
+tapTip:'Нажми на слово, и я прочитаю только его.',voiceSum:'Голос и язык',voiceLbl:'Голос',speed:'Скорость',play:'Читать',pause:'Пауза',prev:'Предыдущее предложение',next:'Следующее предложение',
+noVoice:'На устройстве нет голоса для этого языка. На iPhone и iPad голос добавляют в «Настройки → Универсальный доступ → Устный контент → Голоса».',noSpeech:'Этот браузер не читает вслух. Открой страницу в Safari или Chrome.',
+edPh:'Вставь или напечатай текст',empty:'Здесь появится текст.',uiSwitch:'Switch to English'},
+en:{app:'Read It to Me',startTitle:'Take a photo of the worksheet and draw a frame around the text',startLead:"I'll read it aloud and highlight each word as I go. You can change the speed.",langLbl:'Text language',camera:'Take a photo',gallery:'Choose a photo',typeText:'Type text',lastText:'Open the last text',illAlt:'A worksheet, a frame around some lines and a speaker',
+selHint:'Draw a frame around the text you want to hear. Drag the frame or its corners to adjust it.',rotate:'Rotate',whole:'Whole page',newPhoto:'New photo',readSel:'Read the selection',
+prep:'Starting text recognition…',dict:'Loading dictionary: {a} of {b} MB. The first time takes longer',recog:'Recognizing text…',
+noText:"I couldn't find any text. Draw the frame more tightly, or take the photo closer in good light.",ocrFail:"Text recognition didn't work. Check the internet connection and try again.",badImg:"That photo couldn't be opened. Try another one.",
+back:'Back to photo',home:'Start over',edit:'Fix text',done:'Done',smaller:'Smaller text',bigger:'Larger text',bgLbl:'Background',tints:['White','Cream','Blue','Pink','Mint'],
+tapTip:'Tap a word to hear just that word.',voiceSum:'Voice and language',voiceLbl:'Voice',speed:'Speed',play:'Read',pause:'Pause',prev:'Previous sentence',next:'Next sentence',
+noVoice:'This device has no voice for this language. On iPhone and iPad, add one in Settings → Accessibility → Spoken Content → Voices.',noSpeech:"This browser can't read aloud. Open the page in Safari or Chrome.",
+edPh:'Paste or type text here',empty:'The text will appear here.',uiSwitch:'Переключить на русский'}
+};
+let ui=store.get('ui','ru'), lang=store.get('lang','eng'), rate=store.get('rate',1), fsz=store.get('fsz',26), tint=store.get('tint',0);
+if(!T[ui])ui='ru'; if(!LANGS.some(l=>l.id===lang))lang='eng'; if(!SPEEDS.includes(rate))rate=1; if(!TINTS[tint])tint=0;
+const t=k=>(T[ui]&&T[ui][k]!=null?T[ui][k]:T.ru[k]);
+const loc=()=>ui==='ru'?'ru-RU':'en-US';
+const L=()=>LANGS.find(l=>l.id===lang);
+const synth=('speechSynthesis' in window)?window.speechSynthesis:null;
+
+/* ---------- views and interface language ---------- */
+function show(v){['vStart','vSel','vRead'].forEach(id=>{$('#'+id).hidden=id!==v});window.scrollTo(0,0);if(v!=='vRead'&&playing)pause();if(v==='vStart')$('#btnLast').hidden=!store.get('last','');updBack()}
+function updBack(){$('#backLbl').textContent=src?t('back'):t('home')}
+function applyUI(){
+  document.documentElement.lang=ui; document.title=t('app');
+  $$('[data-t]').forEach(e=>{e.textContent=t(e.dataset.t)});
+  $$('[data-ta]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.ta)));
+  $$('[data-tp]').forEach(e=>e.setAttribute('placeholder',t(e.dataset.tp)));
+  $('#uiLang').textContent=ui==='ru'?'EN':'RU'; $('#uiLang').setAttribute('aria-label',t('uiSwitch'));
+  $('#editLbl').textContent=editing?t('done'):t('edit'); updBack();
+  renderSegs(); renderTints(); updatePlay(); renderVoices(); if(!S.length&&!editing)renderEmpty();
+}
+function segBtn(label,checked,on){const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',checked?'true':'false');b.textContent=label;b.addEventListener('click',on);return b}
+function renderSegs(){
+  $$('[data-seg=lang]').forEach(g=>{g.textContent='';LANGS.forEach(l=>g.appendChild(segBtn(l.name,l.id===lang,()=>setLang(l.id))))});
+  $$('[data-seg=speed]').forEach(g=>{g.textContent='';SPEEDS.forEach(v=>g.appendChild(segBtn(v.toLocaleString(loc())+'×',v===rate,()=>setRate(v))))});
+}
+function renderTints(){const g=$('#tints');g.textContent='';TINTS.forEach((c,i)=>{const b=segBtn('',i===tint,()=>{tint=i;store.set('tint',i);renderTints()});b.style.background=c;b.setAttribute('aria-label',t('tints')[i]);g.appendChild(b)});$('#paper').style.background=TINTS[tint]}
+function applySize(){$('#paper').style.setProperty('--fs',fsz+'px')}
+function setLang(id){if(id===lang)return;lang=id;store.set('lang',id);renderSegs();renderVoices();$('#txt').lang=L().bcp;if(playing)pause();if(src)warm()}
+function setRate(v){rate=v;store.set('rate',v);renderSegs();if(playing)play(cur)}
+function err(sel,msg){const e=$(sel);e.textContent=msg||'';e.hidden=!msg}
+
+/* ---------- photo and frame ---------- */
+let src=null, rect={x:.06,y:.25,w:.88,h:.3}, drag=null;
+const stage=$('#stage'), box=$('#box');
+function decode(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),2000)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('image'))};im.src=u})}
+function fit(im,max){const w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);return c}
+function mountSrc(){src.id='src';const old=stage.querySelector('canvas');if(old!==src)stage.replaceChild(src,old);drawBox()}
+function drawBox(){box.style.left=rect.x*100+'%';box.style.top=rect.y*100+'%';box.style.width=rect.w*100+'%';box.style.height=rect.h*100+'%'}
+async function onFile(e){
+  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f)return;
+  err('#startErr');err('#selErr');
+  try{const im=await decode(f);src=fit(im,3000);rect={x:.06,y:.25,w:.88,h:.3};mountSrc();show('vSel');warm()}
+  catch(x){err('#startErr',t('badImg'));show('vStart')}
+}
+['#inCam','#inGal','#inCam2'].forEach(s=>$(s).addEventListener('change',onFile));
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+function ptr(e){const r=stage.getBoundingClientRect();return[clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)]}
+stage.addEventListener('pointerdown',e=>{
+  if(e.button>0||busyOn)return;
+  const [px,py]=ptr(e), h=e.target.dataset&&e.target.dataset.h;
+  const inside=px>rect.x&&px<rect.x+rect.w&&py>rect.y&&py<rect.y+rect.h;
+  drag={mode:h?'h':inside?'move':'new',h,sx:px,sy:py,r0:{...rect}};
+  if(drag.mode==='new'){rect={x:px,y:py,w:0,h:0};drawBox()}
+  try{stage.setPointerCapture(e.pointerId)}catch(x){}
+  e.preventDefault();
+});
+stage.addEventListener('pointermove',e=>{
+  if(!drag)return; const [px,py]=ptr(e), d=drag, o=d.r0;
+  if(d.mode==='move'){rect={x:clamp(o.x+px-d.sx,0,1-o.w),y:clamp(o.y+py-d.sy,0,1-o.h),w:o.w,h:o.h}}
+  else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+    if(d.mode==='new'){x1=d.sx;y1=d.sy;x2=px;y2=py}
+    else{if(d.h.includes('w'))x1=px;if(d.h.includes('e'))x2=px;if(d.h.includes('n'))y1=py;if(d.h.includes('s'))y2=py}
+    rect={x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1)}}
+  drawBox();
+});
+function endDrag(){if(!drag)return;if(rect.w<.03||rect.h<.02)rect=drag.r0;drag=null;drawBox()}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+$('#btnRot').addEventListener('click',()=>{if(!src||busyOn)return;const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const g=c.getContext('2d');g.translate(c.width,0);g.rotate(Math.PI/2);g.drawImage(src,0,0);src=c;rect={x:1-rect.y-rect.h,y:rect.x,w:rect.h,h:rect.w};mountSrc()});
+$('#btnAll').addEventListener('click',()=>{rect={x:0,y:0,w:1,h:1};drawBox()});
+
+/* ---------- text recognition ---------- */
+let worker=null, wLang=null, wReady=null, busyOn=false, stat={k:'prep'};
+const abs=p=>new URL(p,location.href).href;
+const mb=n=>(n/1048576).toLocaleString(loc(),{minimumFractionDigits:1,maximumFractionDigits:1});
+function renderBusy(){
+  if(!busyOn)return; const bar=$('#bar'),fill=$('#barFill');
+  if(stat.k==='dict'){bar.classList.remove('ind');fill.style.width=Math.round(100*stat.got/stat.total)+'%';$('#busyTxt').textContent=t('dict').replace('{a}',mb(stat.got)).replace('{b}',mb(stat.total))}
+  else if(stat.k==='recog'){bar.classList.remove('ind');fill.style.width=Math.round(100*(stat.p||0))+'%';$('#busyTxt').textContent=t('recog')}
+  else{bar.classList.add('ind');fill.style.width='';$('#busyTxt').textContent=t('prep')}
+}
+function setBusy(on){busyOn=on;$('#busy').hidden=!on;$('#btnRead').disabled=on;$('#btnRot').disabled=on;renderBusy()}
+async function fetchLang(id){
+  const r=await fetch(abs('lang/'+id+'.traineddata.gz'));if(!r.ok)throw new Error('dictionary '+r.status);
+  const total=LANG_BYTES[id];
+  if(!(r.body&&r.body.getReader))return new Uint8Array(await r.arrayBuffer());
+  const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(wLang===id){stat={k:'dict',got:Math.min(got,total),total};renderBusy()}}
+  const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}return all;
+}
+function ensureWorker(id){
+  if(wLang===id&&wReady)return wReady;
+  if(worker){const w=worker;worker=null;w.terminate().catch(()=>{})}
+  wLang=id;stat={k:'dict',got:0,total:LANG_BYTES[id]};renderBusy();
+  const p=(async()=>{
+    if(!window.Tesseract)throw new Error('engine missing');
+    const data=await fetchLang(id);
+    if(wLang===id){stat={k:'prep'};renderBusy()}
+    const w=await Tesseract.createWorker([{code:id,data}],1,{workerPath:abs('tess/worker.min.js'),corePath:abs('tess/core'),workerBlobURL:false,cacheMethod:'none',logger:m=>{if(m&&m.status==='recognizing text'&&wLang===id){stat={k:'recog',p:m.progress};renderBusy()}}});
+    if(wLang!==id){w.terminate().catch(()=>{});throw new Error('stale')}
+    worker=w;return w;
+  })();
+  wReady=p;p.catch(()=>{if(wReady===p){wReady=null;wLang=null}});return p;
+}
+function warm(){ensureWorker(lang).catch(()=>{})}
+function crop(){
+  const W=src.width,H=src.height,x=Math.round(rect.x*W),y=Math.round(rect.y*H),w=Math.max(8,Math.round(rect.w*W)),h=Math.max(8,Math.round(rect.h*H));
+  const sc=Math.min(Math.max(1,Math.min(2.5,1800/w)),Math.sqrt(14e6/(w*h)));
+  const c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+  const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,x,y,w,h,0,0,c.width,c.height);
+  const id=g.getImageData(0,0,c.width,c.height),d=id.data,hist=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){const v=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;d[i]=v;hist[v]++}
+  const n=d.length/4;let lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>n*.01)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>n*.01)break}
+  const k=255/Math.max(24,hi-lo);for(let i=0;i<d.length;i+=4){const v=clamp((d[i]-lo)*k,0,255);d[i]=d[i+1]=d[i+2]=v}
+  g.putImageData(id,0,0);return c;
+}
+const letters=s=>(s.match(/[\p{L}\p{N}]/gu)||[]).length;
+function clean(s){
+  s=s.replace(/\r/g,'').replace(/[‘’]/g,"'").replace(/[“”„]/g,'"').replace(/ﬁ/g,'fi').replace(/ﬂ/g,'fl');
+  if(lang==='eng')s=s.replace(/(^|\s)\|(?=\s)/g,'$1I');
+  s=s.replace(/[|¦_~]+/g,' ').replace(/(\p{L})-\n\s*(\p{Ll})/gu,'$1$2');
+  const paras=[];
+  for(const p of s.split(/\n\s*\n/)){
+    const lines=p.split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).filter(l=>letters(l)>0);
+    if(!lines.length)continue;let out=lines[0];
+    for(let i=1;i<lines.length;i++){
+      const a=lines[i-1],b=lines[i];
+      const list=/^(\d{1,3}[.)]|\(?[a-zа-я]\)|[a-zа-я][.)]\s|[-•*–—▪●○□☐])/iu.test(b);
+      const head=a.length<40&&!/[.,;:!?…"')»-]$/.test(a)&&/^\p{Lu}/u.test(b);
+      out+=(list||head?'\n':' ')+b;
+    }
+    const prev=paras[paras.length-1];
+    if(prev&&/\p{L}-$/u.test(prev)&&/^\p{Ll}/u.test(out))paras[paras.length-1]=prev.slice(0,-1)+out;
+    else if(prev&&!/[.!?…:;"»)]$/.test(prev)&&/^\p{Ll}/u.test(out))paras[paras.length-1]=prev+' '+out;
+    else paras.push(out);
+  }
+  return paras.join('\n\n').trim();
+}
+async function readSel(){
+  if(busyOn||!src)return; err('#selErr'); setBusy(true);
+  try{
+    const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
+    const c=crop();
+    await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'0'});
+    let txt=clean((await w.recognize(c)).data.text||'');
+    if(letters(txt)<2){await w.setParameters({tessedit_pageseg_mode:'6'});txt=clean((await w.recognize(c)).data.text||'')}
+    if(letters(txt)<2){err('#selErr',t('noText'));return}
+    setText(txt);store.set('last',txt);show('vRead');
+  }catch(x){console.error(x);err('#selErr',t('ocrFail'))}
+  finally{setBusy(false)}
+}
+$('#btnRead').addEventListener('click',readSel);
+
+/* ---------- text into sentences and words ---------- */
+let S=[], srcText='', editing=false;
+const ABBR=new Set(['mr.','mrs.','ms.','dr.','st.','vs.','etc.','e.g.','i.e.','no.','p.','pp.','pg.','fig.','ex.','т.','д.','г.','гг.','ул.','см.','стр.','им.','т.е.','т.д.','т.п.','др.','пр.','упр.','рис.','sr.','sra.','dra.','ej.','pág.','núm.']);
+function ends(w,first,n){
+  const core=w.toLowerCase().replace(/["'»”’)\]]+$/,'');
+  if(first&&/^(\d{1,3}|\p{L})[.)]$/u.test(w))return false;
+  if(ABBR.has(core))return false;
+  if(/[.!?…]["'»”’)\]]*$/.test(w))return true;
+  return n>=25&&/[,;:]$/.test(w);
+}
+function renderEmpty(){const box=$('#txt');box.textContent='';const p=document.createElement('p');p.className='empty';p.textContent=t('empty');box.appendChild(p)}
+function setText(raw){
+  if(playing)pause(); srcText=raw||''; S=[]; cur=0; sOn=null; wOn=null;
+  const box=$('#txt'); box.textContent=''; box.lang=L().bcp;
+  for(const para of srcText.split(/\n{2,}/)){
+    const pe=document.createElement('p'); let any=false;
+    para.split('\n').forEach((ln,li)=>{
+      const ws=ln.trim().split(/\s+/).filter(Boolean); if(!ws.length)return;
+      if(li&&any)pe.appendChild(document.createElement('br'));
+      let s=null;
+      ws.forEach((w,wi)=>{
+        if(!s){s={text:'',words:[],el:document.createElement('span')};s.el.className='s';if(pe.lastChild&&pe.lastChild.nodeName!=='BR')pe.appendChild(document.createTextNode(' '));pe.appendChild(s.el);S.push(s);any=true}
+        if(s.words.length){s.text+=' ';s.el.appendChild(document.createTextNode(' '))}
+        const a=s.text.length;s.text+=w;
+        const we=document.createElement('span');we.className='w';we.textContent=w;we.dataset.s=S.length-1;we.dataset.w=s.words.length;s.el.appendChild(we);
+        s.words.push({a,b:s.text.length,el:we});
+        if(ends(w,wi===0,s.words.length))s=null;
+      });
+    });
+    if(any)box.appendChild(pe);
+  }
+  if(!S.length)renderEmpty();
+}
+
+/* ---------- reading aloud ---------- */
+let voices=[], cur=0, playing=false, gen=0, sOn=null, wOn=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vscore(v){let s=0;const n=v.name||'';if(/enhanced|premium|neural|natural|siri/i.test(n))s+=4;if(/google/i.test(n))s+=2;if(v.localService)s+=1;if((v.lang||'').replace('_','-')===L().def)s+=3;
+  if(/bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|bad news|good news|boing|superstar|wobble|albert|fred|junior|ralph|kathy|hysterical|deranged|bahh|pipe|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i.test(n))s-=10;return s}
+function langVoices(){const p=L().bcp;return voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').split('-')[0]===p).sort((a,b)=>vscore(b)-vscore(a))}
+function curVoice(){const vs=langVoices(),want=store.get('voice.'+lang,null);return vs.find(v=>v.voiceURI===want)||vs[0]||null}
+function renderVoices(){
+  const sel=$('#voiceSel'),vs=langVoices(),cv=curVoice();sel.textContent='';
+  vs.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' · '+v.lang;o.selected=!!cv&&v.voiceURI===cv.voiceURI;sel.appendChild(o)});
+  sel.disabled=!vs.length;
+  if(!synth)err('#voiceErr',t('noSpeech'));else err('#voiceErr',voices.length&&!vs.length?t('noVoice'):'');
+}
+function loadVoices(){if(!synth)return;voices=synth.getVoices()||[];renderVoices()}
+if(synth){loadVoices();if(synth.addEventListener)synth.addEventListener('voiceschanged',loadVoices);else synth.onvoiceschanged=loadVoices;try{synth.cancel()}catch(x){}}
+$('#voiceSel').addEventListener('change',e=>{store.set('voice.'+lang,e.target.value);if(playing)play(cur)});
+function keepVisible(el){const r=el.getBoundingClientRect(),top=12,bot=innerHeight-$('.player').offsetHeight-12;if(r.top<top||r.bottom>bot)el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'})}
+function mark(si,wi){
+  if(sOn!==si){if(sOn!=null&&S[sOn])S[sOn].el.classList.remove('on');sOn=si;if(si!=null&&S[si]){S[si].el.classList.add('on');keepVisible(S[si].el)}}
+  if(wOn){wOn.classList.remove('on');wOn=null}
+  if(si!=null&&wi!=null&&S[si]&&S[si].words[wi]){wOn=S[si].words[wi].el;wOn.classList.add('on')}
+}
+function utter(text,r){const u=new SpeechSynthesisUtterance(text),v=curVoice();u.lang=v?v.lang:L().def;if(v)u.voice=v;u.rate=r||rate;return u}
+function updatePlay(){$('#playUse').setAttribute('href',playing?'#i-pause':'#i-play');$('#bPlay').setAttribute('aria-label',playing?t('pause'):t('play'))}
+function stopSpeech(){gen++;if(synth){try{synth.cancel()}catch(x){}}}
+function pause(){stopSpeech();playing=false;if(wOn){wOn.classList.remove('on');wOn=null}updatePlay()}
+function finish(){playing=false;mark(null,null);cur=0;updatePlay()}
+function play(from){
+  if(!synth||!S.length)return;
+  const wasBusy=synth.speaking||synth.pending; stopSpeech(); const g=gen;
+  playing=true;cur=clamp(from,0,S.length-1);mark(cur,null);updatePlay();
+  const go=()=>{
+    if(g!==gen)return; try{synth.resume()}catch(x){}
+    for(let k=cur;k<S.length;k++){
+      const s=S[k],u=utter(s.text);
+      u.onstart=()=>{if(g!==gen)return;cur=k;mark(k,null)};
+      u.onboundary=e=>{if(g!==gen||(e.name&&e.name!=='word'))return;const ci=e.charIndex||0;let wi=s.words.findIndex(w=>ci<w.b);if(wi<0)wi=s.words.length-1;if(sOn!==k)cur=k;mark(k,wi)};
+      u.onend=()=>{if(g!==gen)return;if(k===S.length-1)finish()};
+      u.onerror=e=>{if(g!==gen)return;if(e&&(e.error==='interrupted'||e.error==='canceled'))return;if(k===S.length-1)finish()};
+      synth.speak(u);
+    }
+  };
+  wasBusy?setTimeout(go,90):go();
+}
+$('#bPlay').addEventListener('click',()=>{if(editing)toggleEdit();if(playing)pause();else play(cur)});
+$('#bPrev').addEventListener('click',()=>{const n=Math.max(0,cur-1);if(playing)play(n);else{cur=n;mark(n,null)}});
+$('#bNext').addEventListener('click',()=>{if(!S.length)return;const n=Math.min(S.length-1,cur+1);if(playing)play(n);else{cur=n;mark(n,null)}});
+$('#txt').addEventListener('click',e=>{
+  const w=e.target.closest('.w');if(!w||!synth)return;
+  const si=+w.dataset.s,wi=+w.dataset.w,word=w.textContent.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');if(!word)return;
+  stopSpeech();playing=false;updatePlay();cur=si;mark(si,wi);const g=gen;
+  const u=utter(word,Math.min(rate,1));u.onend=u.onerror=()=>{if(g===gen&&wOn){wOn.classList.remove('on');wOn=null}};
+  setTimeout(()=>{if(g===gen)synth.speak(u)},synth.speaking?90:0);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+
+/* ---------- reader controls ---------- */
+function toggleEdit(){
+  const ed=$('#ed');
+  if(!editing){if(playing)pause();ed.value=srcText;editing=true;$('#txt').hidden=true;ed.hidden=false;$('#tip').hidden=true;ed.focus()}
+  else{const v=ed.value.trim();editing=false;ed.hidden=true;$('#txt').hidden=false;$('#tip').hidden=false;setText(v);store.set('last',v)}
+  $('#editLbl').textContent=editing?t('done'):t('edit');
+}
+$('#btnEdit').addEventListener('click',toggleEdit);
+$('#btnBack').addEventListener('click',()=>{if(editing)toggleEdit();if(src)show('vSel');else show('vStart')});
+$('#fMinus').addEventListener('click',()=>{fsz=Math.max(18,fsz-2);store.set('fsz',fsz);applySize()});
+$('#fPlus').addEventListener('click',()=>{fsz=Math.min(46,fsz+2);store.set('fsz',fsz);applySize()});
+$('#btnType').addEventListener('click',()=>{setText('');show('vRead');if(!editing)toggleEdit()});
+$('#btnLast').addEventListener('click',()=>{const v=store.get('last','');if(!v)return;setText(v);show('vRead')});
+$('#uiLang').addEventListener('click',()=>{ui=ui==='ru'?'en':'ru';store.set('ui',ui);applyUI()});
+
+$('#btnLast').hidden=!store.get('last','');
+applySize();applyUI();renderEmpty();
+if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+}
+</script>
+</body>
+</html>

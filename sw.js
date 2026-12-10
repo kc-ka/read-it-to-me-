@@ -1,0 +1,56 @@
+// Offline support for «Прочитай мне».
+// The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
+// When you change any file, bump VERSION so devices pick up the new copy.
+const VERSION = 'prochitai-v1';
+const SHELL = [
+  './', 'index.html', 'manifest.webmanifest',
+  'tess/tesseract.min.js', 'tess/worker.min.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
+  'fonts/andika-latin-400-normal.woff2', 'fonts/andika-latin-700-normal.woff2',
+  'fonts/andika-cyrillic-400-normal.woff2', 'fonts/andika-cyrillic-700-normal.woff2',
+  'fonts/golos-text-latin-400-normal.woff2', 'fonts/golos-text-latin-600-normal.woff2', 'fonts/golos-text-latin-700-normal.woff2',
+  'fonts/golos-text-cyrillic-400-normal.woff2', 'fonts/golos-text-cyrillic-600-normal.woff2', 'fonts/golos-text-cyrillic-700-normal.woff2'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+function save(req, res) {
+  if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+  return res;
+}
+
+// Network first with a 4-second limit, then the saved copy.
+function networkFirst(req) {
+  return new Promise(resolve => {
+    let done = false;
+    const fromCache = () => caches.match(req, { ignoreSearch: true });
+    const timer = setTimeout(() => fromCache().then(hit => { if (hit && !done) { done = true; resolve(hit); } }), 4000);
+    fetch(req).then(res => {
+      save(req, res);
+      if (!done) { done = true; clearTimeout(timer); resolve(res); }
+    }).catch(() => fromCache().then(hit => {
+      if (!done) { done = true; clearTimeout(timer); resolve(hit || Response.error()); }
+    }));
+  });
+}
+
+function cacheFirst(req) {
+  return caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => save(req, res)));
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const isPage = req.mode === 'navigate' || /\/(index\.html)?$/.test(new URL(req.url).pathname);
+  e.respondWith(isPage ? networkFirst(req) : cacheFirst(req));
+});
