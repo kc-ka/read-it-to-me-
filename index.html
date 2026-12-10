@@ -378,16 +378,64 @@ function crop(){
   const sc=Math.min(Math.max(1,Math.min(2.5,1800/w)),Math.sqrt(14e6/(w*h)));
   const c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);
   const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,x,y,w,h,0,0,c.width,c.height);
-  const id=g.getImageData(0,0,c.width,c.height),d=id.data,hist=new Uint32Array(256);
+  return stretch(c);
+}
+/* grayscale + contrast stretch between the 1st and 99th percentile */
+function stretch(c){
+  const g=c.getContext('2d',{willReadFrequently:true}),id=g.getImageData(0,0,c.width,c.height),d=id.data,hist=new Uint32Array(256);
   for(let i=0;i<d.length;i+=4){const v=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;d[i]=v;hist[v]++}
   const n=d.length/4;let lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>n*.01)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>n*.01)break}
   const k=255/Math.max(24,hi-lo);for(let i=0;i<d.length;i+=4){const v=clamp((d[i]-lo)*k,0,255);d[i]=d[i+1]=d[i+2]=v}
   g.putImageData(id,0,0);return c;
 }
+/* evens out shadows (a page curving into the spine, a hand over the sheet): divides each pixel by the local paper brightness */
+function flatten(src0){
+  const W=src0.width,H=src0.height,c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src0,0,0);
+  const id=g.getImageData(0,0,W,H),d=id.data,f=Math.max(8,Math.round(Math.min(W,H)/60)),sw=Math.ceil(W/f),sh=Math.ceil(H/f);
+  let S=new Float32Array(sw*sh);
+  for(let by=0;by<sh;by++)for(let bx=0;bx<sw;bx++){let m=0;const y1=Math.min(H,(by+1)*f),x1=Math.min(W,(bx+1)*f);
+    for(let yy=by*f;yy<y1;yy++)for(let xx=bx*f;xx<x1;xx++){const v=d[(yy*W+xx)*4];if(v>m)m=v}S[by*sw+bx]=m}
+  const pass=(A,r,max)=>{const o=new Float32Array(A.length);for(let yy=0;yy<sh;yy++)for(let xx=0;xx<sw;xx++){let m=0,n=0;
+    for(let j=Math.max(0,yy-r);j<=Math.min(sh-1,yy+r);j++)for(let i=Math.max(0,xx-r);i<=Math.min(sw-1,xx+r);i++){const v=A[j*sw+i];if(max){if(v>m)m=v}else{m+=v;n++}}
+    o[yy*sw+xx]=max?m:m/n}return o};
+  S=pass(pass(S,2,true),2,false);
+  for(let yy=0,p=0;yy<H;yy++){const fy=clamp(yy/f-.5,0,sh-1),y0=Math.floor(fy),y1=Math.min(sh-1,y0+1),ty=fy-y0;
+    for(let xx=0;xx<W;xx++,p+=4){const fx=clamp(xx/f-.5,0,sw-1),x0=Math.floor(fx),x1=Math.min(sw-1,x0+1),tx=fx-x0;
+      const b=(S[y0*sw+x0]*(1-tx)+S[y0*sw+x1]*tx)*(1-ty)+(S[y1*sw+x0]*(1-tx)+S[y1*sw+x1]*tx)*ty;
+      d[p]=d[p+1]=d[p+2]=clamp(255*d[p]/Math.max(b,16),0,255)}}
+  g.putImageData(id,0,0);return stretch(c);
+}
+/* rebuilds the text from recognized lines, leaving out weak ones: under 40% confidence anywhere,
+   under 60% for the first and last line (a line cut in half by the frame), and a stray symbol in front of a line */
+function fromBlocks(data){
+  const L=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach((l,li)=>L.push({l,brk:li===0}))));
+  if(!L.length)return data.text||'';
+  let out='',first=true,brk=false;
+  L.forEach((x,i)=>{
+    const c=x.l.confidence;brk=brk||x.brk;
+    if(c<40||((i===0||i===L.length-1)&&c<60))return;
+    const ws=(x.l.words||[]).slice();
+    /* English "I" read as "1": only when the engine itself is unsure (a real digit scores 95 and up) and a word follows */
+    if(lang==='eng')ws.forEach((w,k)=>{const nx=ws[k+1],pv=ws[k-1];if(w.text==='1'&&w.confidence<90&&(nx?/^[a-z]/.test(nx.text):pv&&/[,.]$/.test(pv.text)))ws[k]={...w,text:'I'}});
+    /* a lone symbol before the first word is usually a crumb of the line the frame cut through; a list number before a capital stays */
+    if(ws.length>1&&ws[0].text.length===1&&!/\p{L}/u.test(ws[0].text)&&ws[0].confidence<75&&!(/\d/.test(ws[0].text)&&/^\p{Lu}/u.test(ws[1].text)))ws.shift();
+    const tx=ws.length?ws.map(w=>w.text).join(' '):(x.l.text||'').trim();if(!tx)return;
+    out+=(first?'':(brk?'\n\n':'\n'))+tx;first=false;brk=false;
+  });
+  return out;
+}
+async function ocrPass(w,c,psm){
+  /* psm 4 = one column of text (what a frame usually holds); thresholding_method 2 = Sauvola: the dark/light boundary
+     is chosen for each part of the picture, so a shadow near the spine does not swallow the start of the lines */
+  await w.setParameters({tessedit_pageseg_mode:psm,thresholding_method:'2',preserve_interword_spaces:'0'});
+  const {data}=await w.recognize(c,{},{text:true,blocks:true});
+  return {text:fromBlocks(data),conf:data.confidence||0};
+}
 const letters=s=>(s.match(/[\p{L}\p{N}]/gu)||[]).length;
 function clean(s){
   s=s.replace(/\r/g,'').replace(/[‘’]/g,"'").replace(/[“”„]/g,'"').replace(/ﬁ/g,'fi').replace(/ﬂ/g,'fl');
-  if(lang==='eng')s=s.replace(/(^|\s)\|(?=\s)/g,'$1I');
+  if(lang==='eng')s=s.replace(/(^|\s)\|(?=\s)/g,'$1I').replace(/(^|\s)\+[o>](?=\s)/g,'$1to');
   s=s.replace(/[|¦_~]+/g,' ').replace(/(\p{L})-\n\s*(\p{Ll})/gu,'$1$2');
   const paras=[];
   for(const p of s.split(/\n\s*\n/)){
@@ -411,9 +459,10 @@ async function readSel(){
   try{
     const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
     const c=crop();
-    await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'0'});
-    let txt=clean((await w.recognize(c)).data.text||'');
-    if(letters(txt)<2){await w.setParameters({tessedit_pageseg_mode:'6'});txt=clean((await w.recognize(c)).data.text||'')}
+    let best=await ocrPass(w,c,'4');
+    if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
+    if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
+    const txt=clean(best.text);
     if(letters(txt)<2){err('#selErr',t('noText'));return}
     setText(txt);store.set('last',txt);show('vRead');
   }catch(x){console.error(x);err('#selErr',t('ocrFail'))}
