@@ -1,7 +1,7 @@
 // Offline support for «Прочитай мне».
 // The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
 // When you change any file, bump VERSION so devices pick up the new copy.
-const VERSION = 'prochitai-v5';
+const VERSION = 'prochitai-v6';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'tess/tesseract.min.js', 'tess/worker.min.js',
@@ -9,7 +9,8 @@ const SHELL = [
   'fonts/andika-latin-400-normal.woff2', 'fonts/andika-latin-700-normal.woff2',
   'fonts/andika-cyrillic-400-normal.woff2', 'fonts/andika-cyrillic-700-normal.woff2',
   'fonts/golos-text-latin-400-normal.woff2', 'fonts/golos-text-latin-600-normal.woff2', 'fonts/golos-text-latin-700-normal.woff2',
-  'fonts/golos-text-cyrillic-400-normal.woff2', 'fonts/golos-text-cyrillic-600-normal.woff2', 'fonts/golos-text-cyrillic-700-normal.woff2'
+  'fonts/golos-text-cyrillic-400-normal.woff2', 'fonts/golos-text-cyrillic-600-normal.woff2', 'fonts/golos-text-cyrillic-700-normal.woff2',
+  'fonts/opendyslexic-latin-400-normal.woff2', 'fonts/opendyslexic-latin-700-normal.woff2'
 ];
 
 self.addEventListener('install', e => {
@@ -19,7 +20,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      // Only the app's own old copies are removed; downloaded voices ('piper-voices-…') stay on the device.
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('prochitai-') && k !== VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

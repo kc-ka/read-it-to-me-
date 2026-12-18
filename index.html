@@ -17,6 +17,8 @@
 @font-face{font-family:"Andika";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/andika-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/andika-cyrillic-700-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/andika-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"OpenDyslexic";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/opendyslexic-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"OpenDyslexic";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/opendyslexic-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/golos-text-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/golos-text-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/golos-text-cyrillic-600-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -200,10 +202,15 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
 .look{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 auto 12px}
 .sizes{display:flex;gap:6px}
 .sizes button{min-width:52px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-family:Andika,sans-serif;cursor:pointer}
+.fonts{display:flex;gap:6px}
+.fonts button{min-width:58px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;line-height:1;cursor:pointer;padding:0 10px}
+.fonts button[aria-checked=true]{border-color:var(--pen);box-shadow:inset 0 0 0 1.5px var(--pen);color:var(--pen)}
+.fonts .f-andika{font-family:Andika,sans-serif}.fonts .f-dys{font-family:OpenDyslexic,sans-serif;font-size:17px}
 .tints{display:flex;gap:8px;align-items:center}
 .tints button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);cursor:pointer;padding:0}
 .tints button[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pen)}
 .paper{--fs:26px;background:#fff;color:#16181d;border-radius:18px;padding:22px 20px;font:400 var(--fs)/1.75 Andika,"Golos Text",system-ui,sans-serif;letter-spacing:.02em;word-spacing:.12em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.paper.dys{font-family:OpenDyslexic,Andika,system-ui,sans-serif;font-size:calc(var(--fs) * .88);line-height:1.7;letter-spacing:0;word-spacing:0}
 .paper p{margin:0 0 .9em}.paper p:last-child{margin:0}
 .txt .s{border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
 .txt .s.on{background:rgba(29,78,216,.13)}
@@ -239,6 +246,7 @@ details.voice select{width:100%;min-height:48px;border-radius:12px;border:1.5px 
  </div>
  <div class="wrap look">
   <div class="sizes"><button type="button" id="fMinus" data-ta="smaller" aria-label="Мельче">A−</button><button type="button" id="fPlus" data-ta="bigger" aria-label="Крупнее">A+</button></div>
+  <div class="fonts" id="fonts" role="radiogroup" data-ta="fontLbl" aria-label="Шрифт"></div>
   <div class="tints" id="tints" role="radiogroup" data-ta="bgLbl" aria-label="Фон"></div>
  </div>
  <div class="wrap">
@@ -285,9 +293,9 @@ ru:{app:'Прочитай мне',startTitle:'Сфотографируй зад�
 selHint:'Обведи пальцем текст, который нужно прочитать. Рамку можно двигать и тянуть за углы.',rotate:'Повернуть',whole:'Весь лист',newPhoto:'Новое фото',readSel:'Прочитать выделенное',
 prep:'Запускаю распознавание…',dict:'Загружаю словарь: {a} из {b} МБ. В первый раз это дольше',recog:'Распознаю текст…',
 noText:'Текст не нашёлся. Обведи рамку поточнее или сфотографируй ближе при хорошем свете.',ocrFail:'Не получилось распознать текст. Проверь интернет и попробуй ещё раз.',badImg:'Не получилось открыть фото. Попробуй другое.',
-back:'К фото',home:'В начало',edit:'Исправить текст',done:'Готово',smaller:'Мельче',bigger:'Крупнее',bgLbl:'Фон',tints:['Белый','Кремовый','Голубой','Розовый','Мятный'],
+back:'К фото',home:'В начало',edit:'Исправить текст',done:'Готово',smaller:'Мельче',bigger:'Крупнее',bgLbl:'Фон',fontLbl:'Шрифт',fontNames:['Обычный шрифт','Шрифт для дислексии'],tints:['Белый','Кремовый','Голубой','Розовый','Мятный'],
 tapTip:'Нажми на слово, и я прочитаю только его.',voiceSum:'Голос и язык',voiceLbl:'Голос',speed:'Скорость',play:'Читать',pause:'Пауза',prev:'Предыдущее предложение',next:'Следующее предложение',
-noVoice:'На устройстве нет голоса для этого языка.',vengNeural:'Живой голос',vengDevice:'Голос устройства',vengNoteN:'Нейросеть Kokoro работает прямо на телефоне: бесплатно и без интернета. В первый раз скачивается 88 МБ.',vengNoteNLang:'Живой голос пока есть только для английского. Русский и испанский читает голос устройства.',vengNoteD:'Работает без интернета, но звучит как робот: Safari не даёт сайтам хорошие голоса iPhone.',nDl:'Скачиваю голос: {a} из {b} МБ',nPrep:'Готовлю голос…',nReady:'Голос готов',nWait:'Готовлю чтение…',nFail:'Живой голос не запустился ({e}). Нажми ▶, и я прочитаю голосом устройства.',nNet:'нет связи',nOther:'ошибка',nVoices:{am_michael:'Michael · мужской',am_fenrir:'Fenrir · мужской',am_puck:'Puck · мужской',bm_george:'George · мужской, британский',af_heart:'Heart · женский',af_bella:'Bella · женский'},noSpeech:'Этот браузер не читает вслух. Открой страницу в Safari или Chrome.',
+noVoice:'На устройстве нет голоса для этого языка.',vengNeural:'Живой голос',vengDevice:'Голос устройства',vengNoteN:'Нейросеть Piper работает прямо на телефоне: бесплатно и без интернета. Каждый голос скачивается один раз, около 60 МБ.',vengNoteD:'Работает без интернета, но звучит как робот: Safari не даёт сайтам хорошие голоса iPhone.',nDl:'Скачиваю голос: {a} из {b} МБ',nPrep:'Готовлю голос…',nReady:'Голос готов',nWait:'Готовлю чтение…',nFail:'Живой голос не запустился ({e}). Нажми ▶, и я прочитаю голосом устройства.',nNet:'нет связи',nOther:'ошибка',nVoices:{'en_US-ryan-medium':'Ryan · мужской','en_US-joe-medium':'Joe · мужской','en_US-hfc_male-medium':'HFC male · мужской','en_US-john-medium':'John · мужской','en_US-bryce-medium':'Bryce · мужской','en_US-lessac-medium':'Lessac · женский','en_US-amy-medium':'Amy · женский','ru_RU-dmitri-medium':'Дмитрий · мужской','ru_RU-denis-medium':'Денис · мужской','ru_RU-ruslan-medium':'Руслан · мужской','ru_RU-irina-medium':'Ирина · женский','es_ES-davefx-medium':'Davefx · мужской, Испания','es_MX-ald-medium':'Ald · мужской, Мексика'},noSpeech:'Этот браузер не читает вслух. Открой страницу в Safari или Chrome.',
 ocrSum:'Распознавание текста',engClaude:'Claude',engDevice:'На устройстве',
 noteSample:'Фото отправляется в Claude и расходует ваш лимит Claude. Если Claude недоступен, текст распознаётся на устройстве.',
 noteKey:'Фото отправляется в Claude через ваш ключ API. Если интернета нет, текст распознаётся на устройстве.',
@@ -304,9 +312,9 @@ en:{app:'Read It to Me',startTitle:'Take a photo of the worksheet and draw a fra
 selHint:'Draw a frame around the text you want to hear. Drag the frame or its corners to adjust it.',rotate:'Rotate',whole:'Whole page',newPhoto:'New photo',readSel:'Read the selection',
 prep:'Starting text recognition…',dict:'Loading dictionary: {a} of {b} MB. The first time takes longer',recog:'Recognizing text…',
 noText:"I couldn't find any text. Draw the frame more tightly, or take the photo closer in good light.",ocrFail:"Text recognition didn't work. Check the internet connection and try again.",badImg:"That photo couldn't be opened. Try another one.",
-back:'Back to photo',home:'Start over',edit:'Fix text',done:'Done',smaller:'Smaller text',bigger:'Larger text',bgLbl:'Background',tints:['White','Cream','Blue','Pink','Mint'],
+back:'Back to photo',home:'Start over',edit:'Fix text',done:'Done',smaller:'Smaller text',bigger:'Larger text',bgLbl:'Background',fontLbl:'Font',fontNames:['Regular font','Dyslexia font'],tints:['White','Cream','Blue','Pink','Mint'],
 tapTip:'Tap a word to hear just that word.',voiceSum:'Voice and language',voiceLbl:'Voice',speed:'Speed',play:'Read',pause:'Pause',prev:'Previous sentence',next:'Next sentence',
-noVoice:'This device has no voice for this language.',vengNeural:'Natural voice',vengDevice:'Device voice',vengNoteN:'The Kokoro neural voice runs right on the phone: free and offline. The first time it downloads 88 MB.',vengNoteNLang:'The natural voice is English only for now. Russian and Spanish use the device voice.',vengNoteD:"Works offline but sounds robotic: Safari doesn't give websites the good iPhone voices.",nDl:'Downloading the voice: {a} of {b} MB',nPrep:'Preparing the voice…',nReady:'The voice is ready',nWait:'Getting ready to read…',nFail:"The natural voice didn't start ({e}). Tap ▶ to hear the device voice.",nNet:'no connection',nOther:'an error',nVoices:{am_michael:'Michael · male',am_fenrir:'Fenrir · male',am_puck:'Puck · male',bm_george:'George · male, British',af_heart:'Heart · female',af_bella:'Bella · female'},noSpeech:"This browser can't read aloud. Open the page in Safari or Chrome.",
+noVoice:'This device has no voice for this language.',vengNeural:'Natural voice',vengDevice:'Device voice',vengNoteN:'The Piper neural voice runs right on the phone: free and offline. Each voice downloads once, about 60 MB.',vengNoteD:"Works offline but sounds robotic: Safari doesn't give websites the good iPhone voices.",nDl:'Downloading the voice: {a} of {b} MB',nPrep:'Preparing the voice…',nReady:'The voice is ready',nWait:'Getting ready to read…',nFail:"The natural voice didn't start ({e}). Tap ▶ to hear the device voice.",nNet:'no connection',nOther:'an error',nVoices:{'en_US-ryan-medium':'Ryan · male','en_US-joe-medium':'Joe · male','en_US-hfc_male-medium':'HFC male · male','en_US-john-medium':'John · male','en_US-bryce-medium':'Bryce · male','en_US-lessac-medium':'Lessac · female','en_US-amy-medium':'Amy · female','ru_RU-dmitri-medium':'Dmitri · male','ru_RU-denis-medium':'Denis · male','ru_RU-ruslan-medium':'Ruslan · male','ru_RU-irina-medium':'Irina · female','es_ES-davefx-medium':'Davefx · male, Spain','es_MX-ald-medium':'Ald · male, Mexico'},noSpeech:"This browser can't read aloud. Open the page in Safari or Chrome.",
 ocrSum:'Text recognition',engClaude:'Claude',engDevice:'On this device',
 noteSample:'The photo is sent to Claude and uses your Claude usage. If Claude is unavailable, the text is recognized on this device.',
 noteKey:'The photo is sent to Claude with your API key. Without internet, the text is recognized on this device.',
@@ -320,8 +328,8 @@ claudeBusy:'Claude is reading the text…',fallback:"Claude didn't answer ({e}),
 eKey:"the key didn't work",eLimit:'usage limit or balance ran out',eNet:'no connection',eDenied:'no permission',eOther:'an error',
 edPh:'Paste or type text here',empty:'The text will appear here.',uiSwitch:'Переключить на русский'}
 };
-let ui=store.get('ui','ru'), lang=store.get('lang','eng'), rate=store.get('rate',1), fsz=store.get('fsz',26), tint=store.get('tint',0);
-if(!T[ui])ui='ru'; if(!LANGS.some(l=>l.id===lang))lang='eng'; if(!SPEEDS.includes(rate))rate=1; if(!TINTS[tint])tint=0;
+let ui=store.get('ui','ru'), lang=store.get('lang','eng'), rate=store.get('rate',1), fsz=store.get('fsz',26), tint=store.get('tint',0), fnt=store.get('fnt','andika');
+if(!T[ui])ui='ru'; if(!LANGS.some(l=>l.id===lang))lang='eng'; if(!SPEEDS.includes(rate))rate=1; if(!TINTS[tint])tint=0; if(fnt!=='dys')fnt='andika';
 const t=k=>(T[ui]&&T[ui][k]!=null?T[ui][k]:T.ru[k]);
 const loc=()=>ui==='ru'?'ru-RU':'en-US';
 const L=()=>LANGS.find(l=>l.id===lang);
@@ -337,7 +345,7 @@ function applyUI(){
   $$('[data-tp]').forEach(e=>e.setAttribute('placeholder',t(e.dataset.tp)));
   $('#uiLang').textContent=ui==='ru'?'EN':'RU'; $('#uiLang').setAttribute('aria-label',t('uiSwitch'));
   $('#editLbl').textContent=editing?t('done'):t('edit'); updBack();
-  renderSegs(); renderTints(); updatePlay(); renderVoices(); if(!S.length&&!editing)renderEmpty(); renderEngine();
+  renderSegs(); renderTints(); renderFonts(); updatePlay(); renderVoices(); if(!S.length&&!editing)renderEmpty(); renderEngine();
 }
 function segBtn(label,checked,on){const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',checked?'true':'false');b.textContent=label;b.addEventListener('click',on);return b}
 function renderSegs(){
@@ -347,6 +355,7 @@ function renderSegs(){
   renderVoiceEng();
 }
 function renderTints(){const g=$('#tints');g.textContent='';TINTS.forEach((c,i)=>{const b=segBtn('',i===tint,()=>{tint=i;store.set('tint',i);renderTints()});b.style.background=c;b.setAttribute('aria-label',t('tints')[i]);g.appendChild(b)});$('#paper').style.background=TINTS[tint]}
+function renderFonts(){const g=$('#fonts');g.textContent='';[['andika','f-andika'],['dys','f-dys']].forEach(([id,c],i)=>{const b=segBtn('Aa',id===fnt,()=>{fnt=id;store.set('fnt',id);renderFonts()});b.className=c;b.setAttribute('aria-label',t('fontNames')[i]);b.title=t('fontNames')[i];g.appendChild(b)});$('#paper').classList.toggle('dys',fnt==='dys')}
 function applySize(){$('#paper').style.setProperty('--fs',fsz+'px')}
 function setLang(id){if(id===lang)return;lang=id;store.set('lang',id);renderSegs();renderVoices();nWarm();$('#txt').lang=L().bcp;if(playing)pause();if(src)warm()}
 function setRate(v){rate=v;store.set('rate',v);renderSegs();if(playing)play(cur)}
@@ -461,19 +470,42 @@ function flatten(src0){
 }
 /* rebuilds the text from recognized lines, leaving out weak ones: under 40% confidence anywhere,
    under 60% for the first and last line (a line cut in half by the frame), and a stray symbol in front of a line */
+/* Tesseract sometimes takes spaces that happen to stand one under another for a gap between two columns, and returns
+   the right ends of several lines as a separate block after the left ends. Pieces lying on one baseline are joined back
+   into one line, left to right, and lines are put in order from top to bottom. */
+function rowsOf(L){
+  const base=x=>{const b=x.l.baseline,bb=x.l.bbox;if(b&&b.x1>b.x0)return {x0:b.x0,y0:b.y0,k:(b.y1-b.y0)/(b.x1-b.x0)};return bb?{x0:bb.x0,y0:bb.y1,k:0}:null};
+  const ht=x=>x.l.bbox?Math.max(1,x.l.bbox.y1-x.l.bbox.y0):1;
+  const rows=[];
+  L.forEach(x=>{
+    const bx=base(x),bb=x.l.bbox;
+    const r=bx&&bb&&rows.find(r=>r.items.some(p=>{const bp=base(p),pb=p.l.bbox;if(!bp||!pb)return false;
+      const h=Math.min(ht(x),ht(p)),side=bb.x0>=pb.x1-h||bb.x1<=pb.x0+h;
+      return side&&Math.abs(bp.y0+(bx.x0-bp.x0)*bp.k-bx.y0)<.45*h}));
+    if(r)r.items.push(x);else rows.push({items:[x]});
+  });
+  if(rows.length===L.length)return rows;
+  const x0=Math.min(...L.map(x=>x.l.bbox?x.l.bbox.x0:0));
+  rows.forEach((r,i)=>{r.items.sort((a,b)=>(a.l.bbox?a.l.bbox.x0:0)-(b.l.bbox?b.l.bbox.x0:0));const bx=base(r.items[0]);r.y=bx?bx.y0+(x0-bx.x0)*bx.k:i});
+  return rows.sort((a,b)=>a.y-b.y);
+}
+function lineWords(l){
+  const ws=(l.words||[]).slice();
+  /* English "I" read as "1": only when the engine itself is unsure (a real digit scores 95 and up) and a word follows */
+  if(lang==='eng')ws.forEach((w,k)=>{const nx=ws[k+1],pv=ws[k-1];if(w.text==='1'&&w.confidence<90&&(nx?/^[a-z]/.test(nx.text):pv&&/[,.]$/.test(pv.text)))ws[k]={...w,text:'I'}});
+  /* a lone symbol before the first word is usually a crumb of the line the frame cut through; a list number before a capital stays */
+  if(ws.length>1&&ws[0].text.length===1&&!/\p{L}/u.test(ws[0].text)&&ws[0].confidence<75&&!(/\d/.test(ws[0].text)&&/^\p{Lu}/u.test(ws[1].text)))ws.shift();
+  return ws.length?ws.map(w=>w.text).join(' '):(l.text||'').trim();
+}
 function fromBlocks(data){
   const L=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach((l,li)=>L.push({l,brk:li===0}))));
   if(!L.length)return data.text||'';
+  const rows=rowsOf(L.filter(x=>x.l.confidence>=40));
   let out='',first=true,brk=false;
-  L.forEach((x,i)=>{
-    const c=x.l.confidence;brk=brk||x.brk;
-    if(c<40||((i===0||i===L.length-1)&&c<60))return;
-    const ws=(x.l.words||[]).slice();
-    /* English "I" read as "1": only when the engine itself is unsure (a real digit scores 95 and up) and a word follows */
-    if(lang==='eng')ws.forEach((w,k)=>{const nx=ws[k+1],pv=ws[k-1];if(w.text==='1'&&w.confidence<90&&(nx?/^[a-z]/.test(nx.text):pv&&/[,.]$/.test(pv.text)))ws[k]={...w,text:'I'}});
-    /* a lone symbol before the first word is usually a crumb of the line the frame cut through; a list number before a capital stays */
-    if(ws.length>1&&ws[0].text.length===1&&!/\p{L}/u.test(ws[0].text)&&ws[0].confidence<75&&!(/\d/.test(ws[0].text)&&/^\p{Lu}/u.test(ws[1].text)))ws.shift();
-    const tx=ws.length?ws.map(w=>w.text).join(' '):(x.l.text||'').trim();if(!tx)return;
+  rows.forEach((r,i)=>{
+    const c=Math.max(...r.items.map(x=>x.l.confidence));brk=brk||r.items[0].brk;
+    if((i===0||i===rows.length-1)&&c<60)return;
+    const tx=r.items.map(x=>lineWords(x.l)).filter(Boolean).join(' ');if(!tx)return;
     out+=(first?'':(brk?'\n\n':'\n'))+tx;first=false;brk=false;
   });
   return out;
@@ -638,7 +670,7 @@ function setText(raw){
 
 /* ---------- reading aloud ---------- */
 let voices=[], cur=0, playing=false, gen=0, sOn=null, wOn=null;
-let voiceEng=store.get('veng','neural'), nvoice=store.get('nvoice','am_michael'), nBroken=false, raf=0;
+let voiceEng=store.get('veng','neural'), nBroken=false, raf=0;
 if(voiceEng!=='device')voiceEng='neural';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function vscore(v){let s=0;const n=v.name||'';if(/enhanced|premium|neural|natural|siri/i.test(n))s+=4;if(/google/i.test(n))s+=2;if(v.localService)s+=1;if((v.lang||'').replace('_','-')===L().def)s+=3;
@@ -667,12 +699,20 @@ function mark(si,wi){
 }
 function utter(text,r){const u=new SpeechSynthesisUtterance(text),v=curVoice();u.lang=v?v.lang:L().def;if(v)u.voice=v;u.rate=r||rate;return u}
 function updatePlay(){$('#playUse').setAttribute('href',playing?'#i-pause':'#i-play');$('#bPlay').setAttribute('aria-label',playing?t('pause'):t('play'))}
-/* Natural voice: Kokoro-82M runs in a worker on the phone (tts/kokoro-worker.js). Each sentence becomes a WAV
-   played by one audio element; finished sentences are kept, the next two are prepared while one plays, and the first
-   two are prepared as soon as the text appears, so pressing ▶ rarely waits. English only: the bundled eSpeak has no other language. */
-const NVOICES=['am_michael','am_fenrir','am_puck','bm_george','af_heart','af_bella'];
-if(!NVOICES.includes(nvoice))nvoice='am_michael';
-function neuralVoice(){return voiceEng==='neural'&&!nBroken&&lang==='eng'&&typeof Worker!=='undefined'}
+/* Natural voice: Piper runs in a worker on the phone (tts/piper-worker.js). Each sentence becomes a WAV played by one
+   audio element; finished sentences are kept, the next two are prepared while one plays, and the first two are prepared
+   as soon as the text appears, so pressing ▶ rarely waits. Voices come from the rhasspy/piper-voices repository on
+   Hugging Face (pinned to v1.0.0) and are kept on the device after the first download. */
+const HF='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/';
+const PV={
+  eng:[['en_US-ryan-medium','en/en_US/ryan/medium/',63201294],['en_US-joe-medium','en/en_US/joe/medium/',63201294],['en_US-hfc_male-medium','en/en_US/hfc_male/medium/',63201294],['en_US-john-medium','en/en_US/john/medium/',63531379],['en_US-bryce-medium','en/en_US/bryce/medium/',63531379],['en_US-lessac-medium','en/en_US/lessac/medium/',63201294],['en_US-amy-medium','en/en_US/amy/medium/',63201294]],
+  rus:[['ru_RU-dmitri-medium','ru/ru_RU/dmitri/medium/',63201294],['ru_RU-denis-medium','ru/ru_RU/denis/medium/',63201294],['ru_RU-ruslan-medium','ru/ru_RU/ruslan/medium/',63201294],['ru_RU-irina-medium','ru/ru_RU/irina/medium/',63201294]],
+  spa:[['es_ES-davefx-medium','es/es_ES/davefx/medium/',63201294],['es_MX-ald-medium','es/es_MX/ald/medium/',63201294]]
+};
+let pv=store.get('pv',{});if(!pv||typeof pv!=='object')pv={};
+function voiceId(){const list=PV[lang]||PV.eng;return list.some(v=>v[0]===pv[lang])?pv[lang]:list[0][0]}
+function voiceInfo(){const list=PV[lang]||PV.eng,v=list.find(x=>x[0]===voiceId());return {id:v[0],url:HF+v[1]+v[0],size:v[2]}}
+function neuralVoice(){return voiceEng==='neural'&&!nBroken&&typeof Worker!=='undefined'}
 const au=new Audio();au.preload='auto';
 function wavSilence(){const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
@@ -683,17 +723,17 @@ function unlockAudio(){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}
 function wavBlob(pcm,rate){const n=pcm.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,pcm[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
-let nw=null,nReady=false,nProg=null,nPrep=false,nSeq=0,nWaiting=false;
+let nw=null,nReady=false,nProg=null,nPrep=false,nSeq=0,nWaiting=false,nVoiceReady='',nLoaded='';
 const nJobs=new Map(), nCache=new Map();
 function nFailAll(msg){for(const [id,j] of nJobs){j.reject(new Error(msg));nCache.delete(j.key)}nJobs.clear()}
 function nWorker(){
   if(nw)return nw;
   const single=store.get('n1','')==='1';
-  nw=new Worker('tts/kokoro-worker.js'+(single?'?single=1':''),{type:'module'});
+  nw=new Worker('tts/piper-worker.js'+(single?'?single=1':''),{type:'module'});
   nw.onmessage=e=>{const m=e.data||{};
-    if(m.type==='progress'){nProg=m;renderNState()}
-    else if(m.type==='preparing'){nPrep=true;renderNState()}
-    else if(m.type==='ready'){nReady=true;nPrep=false;renderNState()}
+    if(m.type==='progress'){if(m.voice===voiceId()){nProg=m;renderNState()}}
+    else if(m.type==='preparing'){if(m.voice===voiceId()){nPrep=true;renderNState()}}
+    else if(m.type==='ready'){nVoiceReady=m.voice;if(m.voice===voiceId()){nReady=true;nPrep=false;renderNState()}}
     else if(m.type==='audio'){const j=nJobs.get(m.id);if(j){nJobs.delete(m.id);j.resolve(URL.createObjectURL(wavBlob(m.pcm,m.rate)))}}
     else if(m.type==='dropped'){for(const id of m.ids){const j=nJobs.get(id);if(j){nJobs.delete(id);nCache.delete(j.key);j.reject(Object.assign(new Error('dropped'),{dropped:true}))}}}
     else if(m.type==='error'){
@@ -701,23 +741,25 @@ function nWorker(){
       if(m.id==null||m.fatal)nFailAll(m.message);else{const j=nJobs.get(m.id);if(j){nJobs.delete(m.id);nCache.delete(j.key);j.reject(new Error(m.message))}}
     }};
   nw.onerror=e=>{if(!nReady&&!single&&crossOriginIsolated){store.set('n1','1');restartWorker();return}nFailAll((e&&e.message)||'worker')};
-  nw.postMessage({type:'load'});
+  nLoad();
   return nw;
 }
-function restartWorker(){const pend=[...nJobs.values()];try{nw.terminate()}catch(x){}nw=null;nReady=false;nPrep=false;nJobs.clear();nWorker();
+/* ask the worker to get the current language's voice ready (download once, then from the device) */
+function nLoad(){if(!nw)return;const v=voiceInfo();if(nLoaded===v.id)return;nLoaded=v.id;nReady=nVoiceReady===v.id;nPrep=false;nProg=null;nw.postMessage({type:'load',voice:v});renderNState()}
+function restartWorker(){const pend=[...nJobs.values()];try{nw.terminate()}catch(x){}nw=null;nReady=false;nPrep=false;nLoaded='';nVoiceReady='';nJobs.clear();nWorker();
   for(const j of pend){const id='j'+(++nSeq);nJobs.set(id,j);nw.postMessage({type:'speak',id,text:j.text,voice:j.voice,speed:j.speed})}}
 function nSynth(text,speed){
-  const key=[nvoice,speed,text].join('|');
+  const voice=voiceInfo(),key=[voice.id,speed,text].join('|');
   if(nCache.has(key))return nCache.get(key);
-  const id='j'+(++nSeq),voice=nvoice;
+  const id='j'+(++nSeq);
   const p=new Promise((resolve,reject)=>nJobs.set(id,{resolve,reject,key,text,voice,speed}));
   nCache.set(key,p);p.catch(()=>{});
-  nWorker().postMessage({type:'speak',id,text,voice,speed});
+  nWorker();nLoad();nw.postMessage({type:'speak',id,text,voice,speed});
   if(nCache.size>200){const k0=nCache.keys().next().value,old=nCache.get(k0);nCache.delete(k0);old.then(u=>URL.revokeObjectURL(u),()=>{})}
   return p;
 }
 /* drop queued sentences that are no longer needed (after a jump), keep the ones named */
-function nKeep(texts,speed){if(!nw)return;const want=new Set(texts.map(x=>[nvoice,speed,x].join('|')));const keep=[];for(const [id,j] of nJobs)if(want.has(j.key))keep.push(id);nw.postMessage({type:'cancel',keep})}
+function nKeep(texts,speed){if(!nw)return;const vid=voiceId(),want=new Set(texts.map(x=>[vid,speed,x].join('|')));const keep=[];for(const [id,j] of nJobs)if(want.has(j.key))keep.push(id);nw.postMessage({type:'cancel',keep})}
 function nWarm(){if(!neuralVoice()||!S.length)return;nWorker();nSynth(S[0].text,rate);if(S[1])nSynth(S[1].text,rate)}
 function nErr(e){const m=String(e&&e.message||'');return /fetch|network|load|404|Failed/i.test(m)?t('nNet'):t('nOther')}
 function nFailed(e){console.error(e);nBroken=true;playing=false;nWaiting=false;stopRaf();mark(null,null);updatePlay();renderSegs();renderVoices();renderNState();err('#voiceErr',t('nFail').replace('{e}',nErr(e)))}
@@ -767,16 +809,16 @@ function renderNState(){
 }
 function renderVoiceEng(){
   const ne=voiceEng==='neural';
-  $('#vengNote').textContent=ne?(lang==='eng'?t('vengNoteN'):t('vengNoteNLang')):t('vengNoteD');
+  $('#vengNote').textContent=ne?t('vengNoteN'):t('vengNoteD');
   $('#nVoiceBox').hidden=!neuralVoice();
   $('#devVoiceBox').hidden=neuralVoice();
   const sel=$('#nVoiceSel');sel.textContent='';
-  NVOICES.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=t('nVoices')[v];o.selected=v===nvoice;sel.appendChild(o)});
-  if(neuralVoice()){$('#voiceErr').hidden=true;nWorker()}
+  const cur=voiceId();(PV[lang]||PV.eng).forEach(v=>{const o=document.createElement('option');o.value=v[0];o.textContent=t('nVoices')[v[0]]||v[0];o.selected=v[0]===cur;sel.appendChild(o)});
+  if(neuralVoice()){$('#voiceErr').hidden=true;nWorker();nLoad()}
   renderNState();
 }
 function setVoiceEng(v){if(playing)pause();voiceEng=v;nBroken=false;store.set('veng',v);renderSegs();renderVoices();nWarm()}
-$('#nVoiceSel').addEventListener('change',e=>{nvoice=e.target.value;store.set('nvoice',nvoice);if(playing)play(cur);else nWarm()});
+$('#nVoiceSel').addEventListener('change',e=>{pv[lang]=e.target.value;store.set('pv',pv);if(playing)pause();nLoad();nWarm()});
 
 function stopSpeech(){gen++;nWaiting=false;if(synth){try{synth.cancel()}catch(x){}}try{au.pause()}catch(x){}stopRaf()}
 function pause(){stopSpeech();playing=false;if(wOn){wOn.classList.remove('on');wOn=null}updatePlay();renderNState()}
