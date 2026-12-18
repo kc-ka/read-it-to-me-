@@ -1,7 +1,7 @@
 // Offline support for «Прочитай мне».
 // The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
 // When you change any file, bump VERSION so devices pick up the new copy.
-const VERSION = 'prochitai-v2';
+const VERSION = 'prochitai-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'tess/tesseract.min.js', 'tess/worker.min.js',
@@ -48,9 +48,20 @@ function cacheFirst(req) {
   return caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => save(req, res)));
 }
 
+// GitHub Pages cannot send the headers that make a page "cross-origin isolated", and without them the voice model
+// runs on one processor core only. The service worker adds them to every file it hands to the page.
+function isolate(res) {
+  if (!res || res.status === 0 || res.type === 'opaque' || res.type === 'error') return res;
+  const h = new Headers(res.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  h.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   const isPage = req.mode === 'navigate' || /\/(index\.html)?$/.test(new URL(req.url).pathname);
-  e.respondWith(isPage ? networkFirst(req) : cacheFirst(req));
+  e.respondWith((isPage ? networkFirst(req) : cacheFirst(req)).then(isolate));
 });

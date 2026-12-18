@@ -98,6 +98,15 @@ h1{font-size:clamp(26px,6.4vw,36px);line-height:1.12;margin:6px 0 10px;text-wrap
 .row2 .btn{width:100%;padding:10px 8px;gap:8px;font-size:15px}
 .last{margin-top:10px;width:100%}
 .err{color:var(--warn);font-weight:600;margin:14px 0 0}
+.note{font-size:14px;line-height:1.45;color:var(--mut);margin:8px 0 12px}
+.note a{color:var(--pen)}
+details.ocrset{margin-top:16px}
+details.ocrset summary{gap:8px}
+details.ocrset .sumval{color:var(--mut);font-weight:500}
+.keyrow{display:flex;gap:8px}
+.keyrow input{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.keyrow .btn{min-height:48px;padding:8px 14px}
+.linkbtn{background:none;border:0;padding:6px 0;color:var(--pen);font-weight:600;cursor:pointer;min-height:44px}
 </style>
 <main>
 <section id="vStart" class="view"><div class="wrap">
@@ -132,6 +141,19 @@ h1{font-size:clamp(26px,6.4vw,36px);line-height:1.12;margin:6px 0 10px;text-wrap
   <button class="btn" type="button" id="btnType"><svg aria-hidden="true"><use href="#i-type"/></svg><span data-t="typeText">Ввести текст</span></button>
  </div>
  <button class="btn last" type="button" id="btnLast" hidden><span data-t="lastText">Открыть прошлый текст</span></button>
+ <details class="voice ocrset" id="ocrSet">
+  <summary><span data-t="ocrSum">Распознавание текста</span><span class="sumval" id="ocrSumVal"></span></summary>
+  <div class="field"><div class="seg" data-seg="engine" role="radiogroup"></div></div>
+  <p class="note" id="engNote"></p>
+  <div id="keyBox" hidden>
+   <label class="lbl" for="apiKey" data-t="keyLbl">Ключ Claude API</label>
+   <div class="keyrow"><input id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"><button class="btn" type="button" id="keySave" data-t="save">Сохранить</button></div>
+   <p class="note" id="keyState"></p>
+   <button class="linkbtn" type="button" id="keyDel" data-t="keyDel" hidden>Удалить ключ</button>
+   <p class="note"><span data-t="keyHelp">Ключ создаётся в Claude Console:</span> <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">platform.claude.com/keys/api-keys</a></p>
+  </div>
+  <div class="field" id="modelBox"><span class="lbl" data-t="modelLbl">Модель</span><div class="seg" data-seg="model" role="radiogroup"></div><p class="note" data-t="modelNote">«Точнее» лучше справляется с трудными фото, но отвечает медленнее.</p></div>
+ </details>
  <p class="err" id="startErr" role="alert" hidden></p>
 </div></section>
 
@@ -196,6 +218,8 @@ details.voice[open]{padding-bottom:14px}
 details.voice select{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
 .player{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -10px 28px rgba(0,0,0,.08);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 .player .wrap{display:grid;gap:10px}
+.pstat{margin:0;font-size:14px;color:var(--mut);text-align:center}
+.pstat b{color:var(--ink)}
 .speeds{display:flex;align-items:center;gap:10px}
 .speeds .lbl{margin:0;flex:none}
 .speeds .seg{flex:1}
@@ -220,15 +244,19 @@ details.voice select{width:100%;min-height:48px;border-radius:12px;border:1.5px 
  <div class="wrap">
   <div class="paper" id="paper"><div class="txt" id="txt" lang="en"></div><textarea id="ed" hidden data-tp="edPh" placeholder="Вставь или напечатай текст"></textarea></div>
   <p class="tip" id="tip" data-t="tapTip">Нажми на слово, и я прочитаю только его.</p>
+  <p class="note" id="ocrNote" role="status" hidden></p>
   <p class="err" id="voiceErr" role="alert" hidden></p>
   <details class="voice"><summary data-t="voiceSum">Голос и язык</summary>
    <div class="field"><span class="lbl" data-t="langLbl">Язык текста</span><div class="seg" data-seg="lang" role="radiogroup"></div></div>
-   <label class="lbl" for="voiceSel" data-t="voiceLbl">Голос</label>
-   <select id="voiceSel"></select>
+   <div class="field"><div class="seg" data-seg="veng" role="radiogroup"></div><p class="note" id="vengNote"></p></div>
+   <p class="note" id="nState" role="status"></p>
+   <div id="nVoiceBox" hidden><label class="lbl" for="nVoiceSel" data-t="voiceLbl">Голос</label><select id="nVoiceSel"></select></div>
+   <div id="devVoiceBox"><label class="lbl" for="voiceSel" data-t="voiceLbl">Голос</label><select id="voiceSel"></select></div>
   </details>
  </div>
  <div class="player">
   <div class="wrap">
+   <p class="pstat" id="pStat" role="status" hidden></p>
    <div class="speeds"><span class="lbl" data-t="speed">Скорость</span><div class="seg" data-seg="speed" role="radiogroup" data-ta="speed" aria-label="Скорость"></div></div>
    <div class="transport">
     <button class="round" type="button" id="bPrev" data-ta="prev" aria-label="Предыдущее предложение"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
@@ -259,7 +287,18 @@ prep:'Запускаю распознавание…',dict:'Загружаю с�
 noText:'Текст не нашёлся. Обведи рамку поточнее или сфотографируй ближе при хорошем свете.',ocrFail:'Не получилось распознать текст. Проверь интернет и попробуй ещё раз.',badImg:'Не получилось открыть фото. Попробуй другое.',
 back:'К фото',home:'В начало',edit:'Исправить текст',done:'Готово',smaller:'Мельче',bigger:'Крупнее',bgLbl:'Фон',tints:['Белый','Кремовый','Голубой','Розовый','Мятный'],
 tapTip:'Нажми на слово, и я прочитаю только его.',voiceSum:'Голос и язык',voiceLbl:'Голос',speed:'Скорость',play:'Читать',pause:'Пауза',prev:'Предыдущее предложение',next:'Следующее предложение',
-noVoice:'На устройстве нет голоса для этого языка. На iPhone и iPad голос добавляют в «Настройки → Универсальный доступ → Устный контент → Голоса».',noSpeech:'Этот браузер не читает вслух. Открой страницу в Safari или Chrome.',
+noVoice:'На устройстве нет голоса для этого языка.',vengNeural:'Живой голос',vengDevice:'Голос устройства',vengNoteN:'Нейросеть Kokoro работает прямо на телефоне: бесплатно и без интернета. В первый раз скачивается 88 МБ.',vengNoteNLang:'Живой голос пока есть только для английского. Русский и испанский читает голос устройства.',vengNoteD:'Работает без интернета, но звучит как робот: Safari не даёт сайтам хорошие голоса iPhone.',nDl:'Скачиваю голос: {a} из {b} МБ',nPrep:'Готовлю голос…',nReady:'Голос готов',nWait:'Готовлю чтение…',nFail:'Живой голос не запустился ({e}). Нажми ▶, и я прочитаю голосом устройства.',nNet:'нет связи',nOther:'ошибка',nVoices:{am_michael:'Michael · мужской',am_fenrir:'Fenrir · мужской',am_puck:'Puck · мужской',bm_george:'George · мужской, британский',af_heart:'Heart · женский',af_bella:'Bella · женский'},noSpeech:'Этот браузер не читает вслух. Открой страницу в Safari или Chrome.',
+ocrSum:'Распознавание текста',engClaude:'Claude',engDevice:'На устройстве',
+noteSample:'Фото отправляется в Claude и расходует ваш лимит Claude. Если Claude недоступен, текст распознаётся на устройстве.',
+noteKey:'Фото отправляется в Claude через ваш ключ API. Если интернета нет, текст распознаётся на устройстве.',
+noteNeedKey:'Чтобы включить Claude, вставьте ключ API. Пока текст распознаётся на устройстве.',
+noteNoSample:'В этом окне Claude недоступен, текст распознаётся на устройстве.',
+noteDevice:'Работает без интернета, но хуже справляется с тенями, крупными заголовками и картинками.',
+keyLbl:'Ключ Claude API',save:'Сохранить',keyDel:'Удалить ключ',keyHelp:'Ключ создаётся в Claude Console:',
+keySaved:'Ключ сохранён только на этом устройстве: {k}',keyNone:'Ключ хранится только на этом устройстве.',keyBad:'Ключ должен начинаться с sk-ant-',
+modelLbl:'Модель',mQuick:'Быстрая',mBest:'Точнее',modelNote:'«Точнее» лучше справляется с трудными фото, но отвечает медленнее.',
+claudeBusy:'Claude читает текст…',fallback:'Claude не ответил ({e}), поэтому текст распознан на устройстве.',
+eKey:'ключ не подошёл',eLimit:'закончился лимит или баланс',eNet:'нет связи',eDenied:'нет разрешения',eOther:'ошибка',
 edPh:'Вставь или напечатай текст',empty:'Здесь появится текст.',uiSwitch:'Switch to English'},
 en:{app:'Read It to Me',startTitle:'Take a photo of the worksheet and draw a frame around the text',startLead:"I'll read it aloud and highlight each word as I go. You can change the speed.",langLbl:'Text language',camera:'Take a photo',gallery:'Choose a photo',typeText:'Type text',lastText:'Open the last text',illAlt:'A worksheet, a frame around some lines and a speaker',
 selHint:'Draw a frame around the text you want to hear. Drag the frame or its corners to adjust it.',rotate:'Rotate',whole:'Whole page',newPhoto:'New photo',readSel:'Read the selection',
@@ -267,7 +306,18 @@ prep:'Starting text recognition…',dict:'Loading dictionary: {a} of {b} MB. The
 noText:"I couldn't find any text. Draw the frame more tightly, or take the photo closer in good light.",ocrFail:"Text recognition didn't work. Check the internet connection and try again.",badImg:"That photo couldn't be opened. Try another one.",
 back:'Back to photo',home:'Start over',edit:'Fix text',done:'Done',smaller:'Smaller text',bigger:'Larger text',bgLbl:'Background',tints:['White','Cream','Blue','Pink','Mint'],
 tapTip:'Tap a word to hear just that word.',voiceSum:'Voice and language',voiceLbl:'Voice',speed:'Speed',play:'Read',pause:'Pause',prev:'Previous sentence',next:'Next sentence',
-noVoice:'This device has no voice for this language. On iPhone and iPad, add one in Settings → Accessibility → Spoken Content → Voices.',noSpeech:"This browser can't read aloud. Open the page in Safari or Chrome.",
+noVoice:'This device has no voice for this language.',vengNeural:'Natural voice',vengDevice:'Device voice',vengNoteN:'The Kokoro neural voice runs right on the phone: free and offline. The first time it downloads 88 MB.',vengNoteNLang:'The natural voice is English only for now. Russian and Spanish use the device voice.',vengNoteD:"Works offline but sounds robotic: Safari doesn't give websites the good iPhone voices.",nDl:'Downloading the voice: {a} of {b} MB',nPrep:'Preparing the voice…',nReady:'The voice is ready',nWait:'Getting ready to read…',nFail:"The natural voice didn't start ({e}). Tap ▶ to hear the device voice.",nNet:'no connection',nOther:'an error',nVoices:{am_michael:'Michael · male',am_fenrir:'Fenrir · male',am_puck:'Puck · male',bm_george:'George · male, British',af_heart:'Heart · female',af_bella:'Bella · female'},noSpeech:"This browser can't read aloud. Open the page in Safari or Chrome.",
+ocrSum:'Text recognition',engClaude:'Claude',engDevice:'On this device',
+noteSample:'The photo is sent to Claude and uses your Claude usage. If Claude is unavailable, the text is recognized on this device.',
+noteKey:'The photo is sent to Claude with your API key. Without internet, the text is recognized on this device.',
+noteNeedKey:'To turn on Claude, paste an API key. Until then, the text is recognized on this device.',
+noteNoSample:'Claude is not available in this window, so the text is recognized on this device.',
+noteDevice:'Works without internet, but handles shadows, large headings and pictures less well.',
+keyLbl:'Claude API key',save:'Save',keyDel:'Remove key',keyHelp:'Create a key in the Claude Console:',
+keySaved:'Key saved on this device only: {k}',keyNone:'The key is stored on this device only.',keyBad:'The key should start with sk-ant-',
+modelLbl:'Model',mQuick:'Fast',mBest:'More accurate',modelNote:'“More accurate” handles hard photos better but answers more slowly.',
+claudeBusy:'Claude is reading the text…',fallback:"Claude didn't answer ({e}), so the text was recognized on this device.",
+eKey:"the key didn't work",eLimit:'usage limit or balance ran out',eNet:'no connection',eDenied:'no permission',eOther:'an error',
 edPh:'Paste or type text here',empty:'The text will appear here.',uiSwitch:'Переключить на русский'}
 };
 let ui=store.get('ui','ru'), lang=store.get('lang','eng'), rate=store.get('rate',1), fsz=store.get('fsz',26), tint=store.get('tint',0);
@@ -287,16 +337,18 @@ function applyUI(){
   $$('[data-tp]').forEach(e=>e.setAttribute('placeholder',t(e.dataset.tp)));
   $('#uiLang').textContent=ui==='ru'?'EN':'RU'; $('#uiLang').setAttribute('aria-label',t('uiSwitch'));
   $('#editLbl').textContent=editing?t('done'):t('edit'); updBack();
-  renderSegs(); renderTints(); updatePlay(); renderVoices(); if(!S.length&&!editing)renderEmpty();
+  renderSegs(); renderTints(); updatePlay(); renderVoices(); if(!S.length&&!editing)renderEmpty(); renderEngine();
 }
 function segBtn(label,checked,on){const b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',checked?'true':'false');b.textContent=label;b.addEventListener('click',on);return b}
 function renderSegs(){
   $$('[data-seg=lang]').forEach(g=>{g.textContent='';LANGS.forEach(l=>g.appendChild(segBtn(l.name,l.id===lang,()=>setLang(l.id))))});
   $$('[data-seg=speed]').forEach(g=>{g.textContent='';SPEEDS.forEach(v=>g.appendChild(segBtn(v.toLocaleString(loc())+'×',v===rate,()=>setRate(v))))});
+  $$('[data-seg=veng]').forEach(g=>{g.textContent='';[['neural',t('vengNeural')],['device',t('vengDevice')]].forEach(([v,l])=>g.appendChild(segBtn(l,v===voiceEng,()=>setVoiceEng(v))))});
+  renderVoiceEng();
 }
 function renderTints(){const g=$('#tints');g.textContent='';TINTS.forEach((c,i)=>{const b=segBtn('',i===tint,()=>{tint=i;store.set('tint',i);renderTints()});b.style.background=c;b.setAttribute('aria-label',t('tints')[i]);g.appendChild(b)});$('#paper').style.background=TINTS[tint]}
 function applySize(){$('#paper').style.setProperty('--fs',fsz+'px')}
-function setLang(id){if(id===lang)return;lang=id;store.set('lang',id);renderSegs();renderVoices();$('#txt').lang=L().bcp;if(playing)pause();if(src)warm()}
+function setLang(id){if(id===lang)return;lang=id;store.set('lang',id);renderSegs();renderVoices();nWarm();$('#txt').lang=L().bcp;if(playing)pause();if(src)warm()}
 function setRate(v){rate=v;store.set('rate',v);renderSegs();if(playing)play(cur)}
 function err(sel,msg){const e=$(sel);e.textContent=msg||'';e.hidden=!msg}
 
@@ -346,6 +398,7 @@ const mb=n=>(n/1048576).toLocaleString(loc(),{minimumFractionDigits:1,maximumFra
 function renderBusy(){
   if(!busyOn)return; const bar=$('#bar'),fill=$('#barFill');
   if(stat.k==='dict'){bar.classList.remove('ind');fill.style.width=Math.round(100*stat.got/stat.total)+'%';$('#busyTxt').textContent=t('dict').replace('{a}',mb(stat.got)).replace('{b}',mb(stat.total))}
+  else if(stat.k==='claude'){bar.classList.add('ind');fill.style.width='';$('#busyTxt').textContent=t('claudeBusy')}
   else if(stat.k==='recog'){bar.classList.remove('ind');fill.style.width=Math.round(100*(stat.p||0))+'%';$('#busyTxt').textContent=t('recog')}
   else{bar.classList.add('ind');fill.style.width='';$('#busyTxt').textContent=t('prep')}
 }
@@ -454,17 +507,95 @@ function clean(s){
   }
   return paras.join('\n\n').trim();
 }
-async function readSel(){
-  if(busyOn||!src)return; err('#selErr'); setBusy(true);
+/* ---------- Claude as the reader of the photo ---------- */
+const MODELS={quick:'claude-haiku-5-5',best:'claude-sonnet-5-5'};
+const IN_CLAUDE=!!(window.claude&&typeof window.claude.use==='function');
+let engine=store.get('engine','claude'), model=store.get('model','quick'), sampleFn=null;
+if(!MODELS[model])model='quick';
+const claudeReady=()=>IN_CLAUDE?!!sampleFn:!!store.get('key','');
+const useClaude=()=>engine==='claude'&&claudeReady();
+function renderEngine(){
+  $$('[data-seg=engine]').forEach(g=>{g.textContent='';[['claude',t('engClaude')],['device',t('engDevice')]].forEach(([v,l])=>g.appendChild(segBtn(l,v===engine,()=>{engine=v;store.set('engine',v);renderEngine()})))});
+  $$('[data-seg=model]').forEach(g=>{g.textContent='';[['quick',t('mQuick')],['best',t('mBest')]].forEach(([v,l])=>g.appendChild(segBtn(l,v===model,()=>{model=v;store.set('model',v);renderEngine()})))});
+  const k=store.get('key','');
+  $('#engNote').textContent=engine==='device'?t('noteDevice'):IN_CLAUDE?(sampleFn?t('noteSample'):t('noteNoSample')):(k?t('noteKey'):t('noteNeedKey'));
+  $('#keyBox').hidden=IN_CLAUDE||engine!=='claude';
+  $('#modelBox').hidden=engine!=='claude';
+  $('#keyState').textContent=k?t('keySaved').replace('{k}',k.slice(0,10)+'…'+k.slice(-4)):t('keyNone');
+  $('#keyDel').hidden=!k;
+  $('#ocrSumVal').textContent='· '+(useClaude()?t('engClaude'):t('engDevice'));
+}
+$('#keySave').addEventListener('click',()=>{const v=$('#apiKey').value.trim();if(!/^sk-ant-/.test(v)){$('#keyState').textContent=t('keyBad');return}store.set('key',v);$('#apiKey').value='';renderEngine()});
+$('#keyDel').addEventListener('click',()=>{store.set('key','');renderEngine()});
+if(IN_CLAUDE){window.claude.use('sample').then(async s=>{if(!s)return;try{const lim=await s.limits();if(lim&&lim.images){sampleFn=s;renderEngine()}}catch(x){}}).catch(()=>{})}
+function cropBlob(){
+  const W=src.width,H=src.height,x=Math.round(rect.x*W),y=Math.round(rect.y*H),w=Math.max(8,Math.round(rect.w*W)),h=Math.max(8,Math.round(rect.h*H)),m=Math.max(w,h);
+  const sc=m>2000?2000/m:m<1000?Math.min(2,1000/m):1;
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,x,y,w,h,0,0,c.width,c.height);
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image')),'image/jpeg',0.88));
+}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+function prompt(){
+  const name={eng:'English',rus:'Russian',spa:'Spanish'}[lang]||'English';
+  return 'Transcribe the printed text in this photo exactly as written, in reading order.\n'+
+  '- Output only the text: no comments, no markdown, no quotation marks around it.\n'+
+  '- Put one blank line between paragraphs, headings and list items. Within a paragraph, join the printed lines into one line and rejoin words hyphenated at a line break.\n'+
+  '- Leave out lines cut off at the top or bottom edge so that only part of the letters shows, page numbers, running heads, and text from a neighbouring page or column that is only partly in the photo.\n'+
+  '- Leave out pictures, icons and decorative symbols; do not describe them.\n'+
+  '- Keep the original spelling, punctuation and capital letters. Do not correct, translate, summarise or complete anything.\n'+
+  '- The text is most likely in '+name+'.\n'+
+  'If there is no readable text, reply with exactly NO_TEXT.';
+}
+async function claudeOCR(blob){
+  if(IN_CLAUDE){
+    if(!sampleFn)throw Object.assign(new Error('sample unavailable'),{code:'not_granted'});
+    const r=await sampleFn(prompt(),{images:[blob],modelTier:model==='best'?'default':'quick',cache:false});
+    return (r&&r.text)||'';
+  }
+  const key=store.get('key','');if(!key)throw Object.assign(new Error('no key'),{status:401});
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
   try{
-    const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
-    const c=crop();
-    let best=await ocrPass(w,c,'4');
-    if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
-    if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
-    const txt=clean(best.text);
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,
+      headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:MODELS[model],max_tokens:4096,messages:[{role:'user',content:[
+        {type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(blob)}},{type:'text',text:prompt()}]}]})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw Object.assign(new Error((j.error&&j.error.message)||('HTTP '+r.status)),{status:r.status});
+    return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+  }finally{clearTimeout(tm)}
+}
+function claudeErr(e){
+  const s=e&&e.status,c=e&&e.code,m=String(e&&e.message||'');
+  if(s===401||s===403)return t('eKey');
+  if(s===429||s===402||c==='rate_limited'||/credit|balance|quota|limit/i.test(m))return t('eLimit');
+  if(c==='not_granted')return t('eDenied');
+  if(!s&&(e.name==='TypeError'||e.name==='AbortError'))return t('eNet');
+  return t('eOther');
+}
+async function readSel(){
+  if(busyOn||!src)return; err('#selErr'); setBusy(true); let note='';
+  try{
+    let txt='';
+    if(useClaude()){
+      stat={k:'claude'};renderBusy();
+      try{
+        const raw=(await claudeOCR(await cropBlob())).replace(/^```[a-z]*\n?|```\s*$/gi,'').trim();
+        if(/^NO_TEXT\b/.test(raw)){err('#selErr',t('noText'));return}
+        txt=clean(raw);
+      }catch(e){console.error(e);note=t('fallback').replace('{e}',claudeErr(e));txt=''}
+    }
+    if(!txt){
+      const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
+      const c=crop();
+      let best=await ocrPass(w,c,'4');
+      if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
+      if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
+      txt=clean(best.text);
+    }
     if(letters(txt)<2){err('#selErr',t('noText'));return}
     setText(txt);store.set('last',txt);show('vRead');
+    const n=$('#ocrNote');n.textContent=note;n.hidden=!note;
   }catch(x){console.error(x);err('#selErr',t('ocrFail'))}
   finally{setBusy(false)}
 }
@@ -502,19 +633,27 @@ function setText(raw){
     if(any)box.appendChild(pe);
   }
   if(!S.length)renderEmpty();
+  if(typeof nWarm==='function')nWarm();
 }
 
 /* ---------- reading aloud ---------- */
 let voices=[], cur=0, playing=false, gen=0, sOn=null, wOn=null;
+let voiceEng=store.get('veng','neural'), nvoice=store.get('nvoice','am_michael'), nBroken=false, raf=0;
+if(voiceEng!=='device')voiceEng='neural';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function vscore(v){let s=0;const n=v.name||'';if(/enhanced|premium|neural|natural|siri/i.test(n))s+=4;if(/google/i.test(n))s+=2;if(v.localService)s+=1;if((v.lang||'').replace('_','-')===L().def)s+=3;
   if(/bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|bad news|good news|boing|superstar|wobble|albert|fred|junior|ralph|kathy|hysterical|deranged|bahh|pipe|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i.test(n))s-=10;return s}
-function langVoices(){const p=L().bcp;return voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').split('-')[0]===p).sort((a,b)=>vscore(b)-vscore(a))}
+/* one entry per voice name, joke voices (Bubbles, Bad News…) hidden unless nothing else exists for the language */
+function langVoices(){const p=L().bcp,seen=new Set();
+  const vs=voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').split('-')[0]===p).sort((a,b)=>vscore(b)-vscore(a))
+    .filter(v=>{const k=(v.name||'')+'|'+v.lang;if(seen.has(k))return false;seen.add(k);return true});
+  const good=vs.filter(v=>vscore(v)>-5);return good.length?good:vs}
 function curVoice(){const vs=langVoices(),want=store.get('voice.'+lang,null);return vs.find(v=>v.voiceURI===want)||vs[0]||null}
 function renderVoices(){
   const sel=$('#voiceSel'),vs=langVoices(),cv=curVoice();sel.textContent='';
   vs.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' · '+v.lang;o.selected=!!cv&&v.voiceURI===cv.voiceURI;sel.appendChild(o)});
   sel.disabled=!vs.length;
+  if(neuralVoice())return;
   if(!synth)err('#voiceErr',t('noSpeech'));else err('#voiceErr',voices.length&&!vs.length?t('noVoice'):'');
 }
 function loadVoices(){if(!synth)return;voices=synth.getVoices()||[];renderVoices()}
@@ -528,13 +667,125 @@ function mark(si,wi){
 }
 function utter(text,r){const u=new SpeechSynthesisUtterance(text),v=curVoice();u.lang=v?v.lang:L().def;if(v)u.voice=v;u.rate=r||rate;return u}
 function updatePlay(){$('#playUse').setAttribute('href',playing?'#i-pause':'#i-play');$('#bPlay').setAttribute('aria-label',playing?t('pause'):t('play'))}
-function stopSpeech(){gen++;if(synth){try{synth.cancel()}catch(x){}}}
-function pause(){stopSpeech();playing=false;if(wOn){wOn.classList.remove('on');wOn=null}updatePlay()}
-function finish(){playing=false;mark(null,null);cur=0;updatePlay()}
+/* Natural voice: Kokoro-82M runs in a worker on the phone (tts/kokoro-worker.js). Each sentence becomes a WAV
+   played by one audio element; finished sentences are kept, the next two are prepared while one plays, and the first
+   two are prepared as soon as the text appears, so pressing ▶ rarely waits. English only: the bundled eSpeak has no other language. */
+const NVOICES=['am_michael','am_fenrir','am_puck','bm_george','af_heart','af_bella'];
+if(!NVOICES.includes(nvoice))nvoice='am_michael';
+function neuralVoice(){return voiceEng==='neural'&&!nBroken&&lang==='eng'&&typeof Worker!=='undefined'}
+const au=new Audio();au.preload='auto';
+function wavSilence(){const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);return b}
+const SILENT=URL.createObjectURL(new Blob([wavSilence()],{type:'audio/wav'}));
+/* iPhone lets a page play sound only after a tap; a moment of silence on the tap unlocks the audio element for later sentences */
+function unlockAudio(){try{au.src=SILENT;const p=au.play();if(p)p.catch(()=>{})}catch(x){}}
+function wavBlob(pcm,rate){const n=pcm.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,pcm[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
+let nw=null,nReady=false,nProg=null,nPrep=false,nSeq=0,nWaiting=false;
+const nJobs=new Map(), nCache=new Map();
+function nFailAll(msg){for(const [id,j] of nJobs){j.reject(new Error(msg));nCache.delete(j.key)}nJobs.clear()}
+function nWorker(){
+  if(nw)return nw;
+  const single=store.get('n1','')==='1';
+  nw=new Worker('tts/kokoro-worker.js'+(single?'?single=1':''),{type:'module'});
+  nw.onmessage=e=>{const m=e.data||{};
+    if(m.type==='progress'){nProg=m;renderNState()}
+    else if(m.type==='preparing'){nPrep=true;renderNState()}
+    else if(m.type==='ready'){nReady=true;nPrep=false;renderNState()}
+    else if(m.type==='audio'){const j=nJobs.get(m.id);if(j){nJobs.delete(m.id);j.resolve(URL.createObjectURL(wavBlob(m.pcm,m.rate)))}}
+    else if(m.type==='dropped'){for(const id of m.ids){const j=nJobs.get(id);if(j){nJobs.delete(id);nCache.delete(j.key);j.reject(Object.assign(new Error('dropped'),{dropped:true}))}}}
+    else if(m.type==='error'){
+      if(!nReady&&!single&&crossOriginIsolated){store.set('n1','1');restartWorker();return} // threads failed here: try again with one
+      if(m.id==null||m.fatal)nFailAll(m.message);else{const j=nJobs.get(m.id);if(j){nJobs.delete(m.id);nCache.delete(j.key);j.reject(new Error(m.message))}}
+    }};
+  nw.onerror=e=>{if(!nReady&&!single&&crossOriginIsolated){store.set('n1','1');restartWorker();return}nFailAll((e&&e.message)||'worker')};
+  nw.postMessage({type:'load'});
+  return nw;
+}
+function restartWorker(){const pend=[...nJobs.values()];try{nw.terminate()}catch(x){}nw=null;nReady=false;nPrep=false;nJobs.clear();nWorker();
+  for(const j of pend){const id='j'+(++nSeq);nJobs.set(id,j);nw.postMessage({type:'speak',id,text:j.text,voice:j.voice,speed:j.speed})}}
+function nSynth(text,speed){
+  const key=[nvoice,speed,text].join('|');
+  if(nCache.has(key))return nCache.get(key);
+  const id='j'+(++nSeq),voice=nvoice;
+  const p=new Promise((resolve,reject)=>nJobs.set(id,{resolve,reject,key,text,voice,speed}));
+  nCache.set(key,p);p.catch(()=>{});
+  nWorker().postMessage({type:'speak',id,text,voice,speed});
+  if(nCache.size>200){const k0=nCache.keys().next().value,old=nCache.get(k0);nCache.delete(k0);old.then(u=>URL.revokeObjectURL(u),()=>{})}
+  return p;
+}
+/* drop queued sentences that are no longer needed (after a jump), keep the ones named */
+function nKeep(texts,speed){if(!nw)return;const want=new Set(texts.map(x=>[nvoice,speed,x].join('|')));const keep=[];for(const [id,j] of nJobs)if(want.has(j.key))keep.push(id);nw.postMessage({type:'cancel',keep})}
+function nWarm(){if(!neuralVoice()||!S.length)return;nWorker();nSynth(S[0].text,rate);if(S[1])nSynth(S[1].text,rate)}
+function nErr(e){const m=String(e&&e.message||'');return /fetch|network|load|404|Failed/i.test(m)?t('nNet'):t('nOther')}
+function nFailed(e){console.error(e);nBroken=true;playing=false;nWaiting=false;stopRaf();mark(null,null);updatePlay();renderSegs();renderVoices();renderNState();err('#voiceErr',t('nFail').replace('{e}',nErr(e)))}
+function stopRaf(){cancelAnimationFrame(raf);raf=0}
+/* each word gets a share of the sentence: its letters, plus a pause after commas and full stops */
+function wordEnds(s){let tot=0;const ends=s.words.map(w=>{const x=w.el.textContent;tot+=x.replace(/[^\p{L}\p{N}]/gu,'').length+1+(/[,;:]$/.test(x)?3:/[.!?…]["'»”)]*$/.test(x)?5:0);return tot});return {tot,ends}}
+function follow(k,g){
+  stopRaf();const s=S[k],we=wordEnds(s);
+  const tick=()=>{
+    if(g!==gen||sOn!==k)return;
+    const d=au.duration;
+    if(d&&isFinite(d)&&!au.paused){const lead=Math.min(.12,d*.04),r=clamp((au.currentTime-lead)/Math.max(.1,d-2*lead),0,1),ch=r*we.tot;
+      let wi=we.ends.findIndex(e=>ch<e);if(wi<0)wi=s.words.length-1;if(!wOn||wOn!==s.words[wi].el)mark(k,wi)}
+    raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+}
+function playNeural(){
+  const g=gen,r=rate;
+  nKeep([S[cur].text].concat(S[cur+1]?[S[cur+1].text]:[]),r);
+  const step=async k=>{
+    if(g!==gen)return;
+    if(k>=S.length){finish();return}
+    cur=k;mark(k,null);
+    const p=nSynth(S[k].text,r);
+    const slow=setTimeout(()=>{if(g===gen){nWaiting=true;renderNState()}},350);
+    let url;try{url=await p}catch(e){clearTimeout(slow);if(g!==gen)return;if(e&&e.dropped){step(k);return}nFailed(e);return}
+    clearTimeout(slow);if(g!==gen)return;
+    nWaiting=false;renderNState();
+    for(let j=1;j<=2;j++)if(S[k+j])nSynth(S[k+j].text,r);
+    au.onended=()=>{if(g===gen){stopRaf();step(k+1)}};
+    au.src=url;
+    try{await au.play()}catch(e){if(g===gen)nFailed(e);return}
+    follow(k,g);
+  };
+  step(cur);
+}
+function renderNState(){
+  const mb=n=>(n/1048576).toLocaleString(loc(),{maximumFractionDigits:0});
+  let txt='';
+  if(nProg&&!nReady&&!nPrep&&nProg.got<nProg.total)txt=t('nDl').replace('{a}',mb(nProg.got)).replace('{b}',mb(nProg.total));
+  else if(nPrep&&!nReady)txt=t('nPrep');
+  else if(nReady)txt=t('nReady');
+  $('#nState').textContent=neuralVoice()?txt:'';
+  $('#nState').hidden=!neuralVoice()||!txt;
+  const ps=$('#pStat'),busy=playing&&neuralVoice()&&(nWaiting||!nReady);
+  ps.hidden=!busy;ps.textContent=busy?(nReady?t('nWait'):(txt||t('nPrep'))):'';
+}
+function renderVoiceEng(){
+  const ne=voiceEng==='neural';
+  $('#vengNote').textContent=ne?(lang==='eng'?t('vengNoteN'):t('vengNoteNLang')):t('vengNoteD');
+  $('#nVoiceBox').hidden=!neuralVoice();
+  $('#devVoiceBox').hidden=neuralVoice();
+  const sel=$('#nVoiceSel');sel.textContent='';
+  NVOICES.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=t('nVoices')[v];o.selected=v===nvoice;sel.appendChild(o)});
+  if(neuralVoice()){$('#voiceErr').hidden=true;nWorker()}
+  renderNState();
+}
+function setVoiceEng(v){if(playing)pause();voiceEng=v;nBroken=false;store.set('veng',v);renderSegs();renderVoices();nWarm()}
+$('#nVoiceSel').addEventListener('change',e=>{nvoice=e.target.value;store.set('nvoice',nvoice);if(playing)play(cur);else nWarm()});
+
+function stopSpeech(){gen++;nWaiting=false;if(synth){try{synth.cancel()}catch(x){}}try{au.pause()}catch(x){}stopRaf()}
+function pause(){stopSpeech();playing=false;if(wOn){wOn.classList.remove('on');wOn=null}updatePlay();renderNState()}
+function finish(){playing=false;stopRaf();mark(null,null);cur=0;updatePlay();renderNState()}
 function play(from){
-  if(!synth||!S.length)return;
-  const wasBusy=synth.speaking||synth.pending; stopSpeech(); const g=gen;
+  if(!S.length||(!synth&&!neuralVoice()))return;
+  const wasBusy=!!synth&&(synth.speaking||synth.pending); stopSpeech(); const g=gen;
   playing=true;cur=clamp(from,0,S.length-1);mark(cur,null);updatePlay();
+  if(neuralVoice()){unlockAudio();playNeural();renderNState();return}
   const go=()=>{
     if(g!==gen)return; try{synth.resume()}catch(x){}
     for(let k=cur;k<S.length;k++){
@@ -552,11 +803,18 @@ $('#bPlay').addEventListener('click',()=>{if(editing)toggleEdit();if(playing)pau
 $('#bPrev').addEventListener('click',()=>{const n=Math.max(0,cur-1);if(playing)play(n);else{cur=n;mark(n,null)}});
 $('#bNext').addEventListener('click',()=>{if(!S.length)return;const n=Math.min(S.length-1,cur+1);if(playing)play(n);else{cur=n;mark(n,null)}});
 $('#txt').addEventListener('click',e=>{
-  const w=e.target.closest('.w');if(!w||!synth)return;
+  const w=e.target.closest('.w');if(!w||(!synth&&!neuralVoice()))return;
   const si=+w.dataset.s,wi=+w.dataset.w,word=w.textContent.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');if(!word)return;
+  const was=!!synth&&synth.speaking;
   stopSpeech();playing=false;updatePlay();cur=si;mark(si,wi);const g=gen;
-  const u=utter(word,Math.min(rate,1));u.onend=u.onerror=()=>{if(g===gen&&wOn){wOn.classList.remove('on');wOn=null}};
-  setTimeout(()=>{if(g===gen)synth.speak(u)},synth.speaking?90:0);
+  const clear=()=>{if(g===gen&&wOn){wOn.classList.remove('on');wOn=null}};
+  if(neuralVoice()){
+    unlockAudio();
+    nSynth(word,Math.min(rate,1)).then(url=>{if(g!==gen)return;au.onended=clear;au.src=url;return au.play()}).catch(e=>{if(g===gen&&!(e&&e.dropped))nFailed(e)});
+    return;
+  }
+  const u=utter(word,Math.min(rate,1));u.onend=u.onerror=clear;
+  setTimeout(()=>{if(g===gen)synth.speak(u)},was?90:0);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
 
@@ -571,13 +829,15 @@ $('#btnEdit').addEventListener('click',toggleEdit);
 $('#btnBack').addEventListener('click',()=>{if(editing)toggleEdit();if(src)show('vSel');else show('vStart')});
 $('#fMinus').addEventListener('click',()=>{fsz=Math.max(18,fsz-2);store.set('fsz',fsz);applySize()});
 $('#fPlus').addEventListener('click',()=>{fsz=Math.min(46,fsz+2);store.set('fsz',fsz);applySize()});
-$('#btnType').addEventListener('click',()=>{setText('');show('vRead');if(!editing)toggleEdit()});
-$('#btnLast').addEventListener('click',()=>{const v=store.get('last','');if(!v)return;setText(v);show('vRead')});
+$('#btnType').addEventListener('click',()=>{$('#ocrNote').hidden=true;setText('');show('vRead');if(!editing)toggleEdit()});
+$('#btnLast').addEventListener('click',()=>{$('#ocrNote').hidden=true;const v=store.get('last','');if(!v)return;setText(v);show('vRead')});
 $('#uiLang').addEventListener('click',()=>{ui=ui==='ru'?'en':'ru';store.set('ui',ui);applyUI()});
 
 $('#btnLast').hidden=!store.get('last','');
 applySize();applyUI();renderEmpty();
-if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+/* the service worker adds the isolation headers; the page has to reload once under it to get them (two tries at most) */
+function coiReload(){if(crossOriginIsolated){store.set('coiTry',0);return}const n=store.get('coiTry',0);if(n>=2)return;store.set('coiTry',n+1);location.reload()}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>{if(crossOriginIsolated){store.set('coiTry',0);return}if(navigator.serviceWorker.controller)coiReload();else navigator.serviceWorker.addEventListener('controllerchange',coiReload,{once:true})}).catch(()=>{})})}
 }
 </script>
 </body>
