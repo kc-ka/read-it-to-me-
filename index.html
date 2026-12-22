@@ -450,6 +450,50 @@ function stretch(c){
   const k=255/Math.max(24,hi-lo);for(let i=0;i<d.length;i+=4){const v=clamp((d[i]-lo)*k,0,255);d[i]=d[i+1]=d[i+2]=v}
   g.putImageData(id,0,0);return c;
 }
+/* removes what is not text before recognition: frame lines, writing lines under a task, speech-bubble outlines,
+   drawings. Tesseract reads a vertical line beside the text as "I" or "]", and a bubble outline as "/" or "(".
+   The picture is split into dark spots (connected pixels); the typical letter height is taken from them, and spots much
+   taller than a letter, or long and thin, are painted over with white. Letters are never that tall, so text stays. */
+function scrub(c){
+  const W=c.width,H=c.height,g=c.getContext('2d',{willReadFrequently:true}),id=g.getImageData(0,0,W,H),d=id.data,N=W*H;
+  /* dark pixels: darker than the average of their neighbourhood (works under uneven light) */
+  const I=new Uint32Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=d[(y*W+x)*4];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+row}}
+  const r=Math.max(8,Math.round(Math.min(W,H)/40)),dark=new Uint8Array(N);
+  for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+    for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1);
+      const m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((y1-y0)*(x1-x0));
+      const v=d[(y*W+x)*4];if(v<m-18&&v<200)dark[y*W+x]=1}}
+  /* connected spots, two passes with union-find */
+  const lab=new Int32Array(N),par=[0];
+  const find=a=>{while(par[a]!==a){par[a]=par[par[a]];a=par[a]}return a};
+  const join=(a,b)=>{a=find(a);b=find(b);if(a!==b){if(a<b)par[b]=a;else par[a]=b}};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!dark[i])continue;
+    const n=[x>0?lab[i-1]:0,y>0?lab[i-W]:0,y>0&&x>0?lab[i-W-1]:0,y>0&&x<W-1?lab[i-W+1]:0].filter(Boolean);
+    if(!n.length){lab[i]=par.length;par.push(par.length)}else{let m=n[0];for(const k of n)if(k<m)m=k;lab[i]=m;for(const k of n)join(m,k)}}
+  const L=par.length,x0=new Int32Array(L).fill(W),x1=new Int32Array(L).fill(-1),y0=new Int32Array(L).fill(H),y1=new Int32Array(L).fill(-1),area=new Int32Array(L);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!lab[i])continue;const k=find(lab[i]);lab[i]=k;
+    area[k]++;if(x<x0[k])x0[k]=x;if(x>x1[k])x1[k]=x;if(y<y0[k])y0[k]=y;if(y>y1[k])y1[k]=y}
+  /* typical letter height */
+  const hs=[];for(let k=1;k<L;k++){if(!area[k])continue;const h=y1[k]-y0[k]+1,w=x1[k]-x0[k]+1;if(area[k]>=12&&h>=6&&h<H/4&&w<W/3)hs.push(h)}
+  if(hs.length<8)return c;
+  hs.sort((a,b)=>a-b);const med=hs[Math.floor(hs.length*.6)];
+  const kill=new Uint8Array(L);let any=false;
+  for(let k=1;k<L;k++){if(!area[k])continue;const h=y1[k]-y0[k]+1,w=x1[k]-x0[k]+1;
+    if(h>3.2*med||(w>4*med&&h<.45*med)||w>.6*W||(area[k]/(w*h)<.08&&Math.max(w,h)>2.5*med)){kill[k]=1;any=true}}
+  if(!any)return c;
+  /* white over the removed spots and a fringe around them: in a photo the edge of a line fades over a few pixels,
+     and a faint edge left behind is read as "|" again */
+  const rd=Math.max(2,Math.round(med*.15)),mask=new Uint8Array(N),tmp=new Uint8Array(N);
+  for(let i=0;i<N;i++)if(lab[i]&&kill[lab[i]])mask[i]=1;
+  for(let y=0;y<H;y++){let last=-1e9;for(let x=0;x<W;x++){if(mask[y*W+x])last=x;if(x-last<=rd)tmp[y*W+x]=1}
+    last=1e9;for(let x=W-1;x>=0;x--){if(mask[y*W+x])last=x;if(last-x<=rd)tmp[y*W+x]=1}}
+  mask.fill(0);
+  for(let x=0;x<W;x++){let last=-1e9;for(let y=0;y<H;y++){if(tmp[y*W+x])last=y;if(y-last<=rd)mask[y*W+x]=1}
+    last=1e9;for(let y=H-1;y>=0;y--){if(tmp[y*W+x])last=y;if(last-y<=rd)mask[y*W+x]=1}}
+  for(let i=0;i<N;i++)if(mask[i]&&!(lab[i]&&!kill[lab[i]])){const p=i*4;d[p]=d[p+1]=d[p+2]=255}
+  g.putImageData(id,0,0);return c;
+}
 /* evens out shadows (a page curving into the spine, a hand over the sheet): divides each pixel by the local paper brightness */
 function flatten(src0){
   const W=src0.width,H=src0.height,c=document.createElement('canvas');c.width=W;c.height=H;
@@ -479,9 +523,12 @@ function rowsOf(L){
   const rows=[];
   L.forEach(x=>{
     const bx=base(x),bb=x.l.bbox;
-    const r=bx&&bb&&rows.find(r=>r.items.some(p=>{const bp=base(p),pb=p.l.bbox;if(!bp||!pb)return false;
-      const h=Math.min(ht(x),ht(p)),side=bb.x0>=pb.x1-h||bb.x1<=pb.x0+h;
-      return side&&Math.abs(bp.y0+(bx.x0-bp.x0)*bp.k-bx.y0)<.45*h}));
+    /* the row whose baseline, carried over to this piece, passes closest; pieces far apart sideways are not joined */
+    let r=null,best=1e9;
+    if(bx&&bb)rows.forEach(row=>row.items.forEach(p=>{const bp=base(p),pb=p.l.bbox;if(!bp||!pb)return;
+      const h=Math.min(ht(x),ht(p)),gap=Math.max(bb.x0-pb.x1,pb.x0-bb.x1);
+      if(gap<-h||gap>8*h)return;
+      const dy=Math.abs(bp.y0+(bx.x0-bp.x0)*bp.k-bx.y0);if(dy<.45*h&&dy<best){best=dy;r=row}}));
     if(r)r.items.push(x);else rows.push({items:[x]});
   });
   if(rows.length===L.length)return rows;
@@ -489,23 +536,92 @@ function rowsOf(L){
   rows.forEach((r,i)=>{r.items.sort((a,b)=>(a.l.bbox?a.l.bbox.x0:0)-(b.l.bbox?b.l.bbox.x0:0));const bx=base(r.items[0]);r.y=bx?bx.y0+(x0-bx.x0)*bx.k:i});
   return rows.sort((a,b)=>a.y-b.y);
 }
+/* English clean-up of what Tesseract returns, with the SCOWL word list (lang/en-words.txt, loaded before reading
+   English): letters that look like digits or signs ("£0" → "go"), "ff" read as "H" ("di Herently" → "differently"),
+   two words run together ("themto" → "them to"), a lone "|" or "l" → "I". Only words the engine itself was unsure of
+   are changed, and only into real words. */
+let EN=null;
+async function enWords(){
+  if(EN)return EN;
+  try{const t=await (await fetch('lang/en-words.txt')).text();const body=t.split('\n##\n')[1]||t,[a,b='']=body.split('\n#\n');
+    const common=new Set(a.split('\n').filter(Boolean)),all=new Set(common);b.split('\n').forEach(w=>w&&all.add(w));EN={all,common}}
+  catch(e){console.error(e);EN={all:new Set(),common:new Set()}}
+  return EN;
+}
+function isWord(w,set){
+  if(!EN)return true;set=set||EN.all;w=w.toLowerCase();
+  if(set.has(w)||w==='i')return true;
+  const m=/^(.+?)('s|'re|'ve|'ll|'d|'m|n't|s')$/.exec(w);return !!(m&&set.has(m[1]));
+}
+const LOOK={'c':['e'],'0':['o'],'1':['l','i'],'5':['s'],'6':['g','b'],'9':['g'],'8':['b'],'£':['g','e'],'€':['e'],'$':['s'],'|':['l','i'],'!':['l','i'],'§':['s'],'@':['a'],'H':['ff'],'rn':['m'],'cl':['d'],'vv':['w'],'li':['h']};
+function lookalikes(core){
+  const res=new Set();
+  const go=(i,acc)=>{
+    if(res.size>300)return;
+    if(i>=core.length){res.add(acc);return}
+    go(i+1,acc+core[i]);
+    (LOOK[core[i]]||[]).forEach(a=>go(i+1,acc+a));
+    const two=core.slice(i,i+2);if(two.length===2)(LOOK[two]||[]).forEach(a=>go(i+2,acc+a));
+  };
+  go(0,'');res.delete(core);return [...res];
+}
+/* punctuation around a word; signs that can be misread letters (£ $ § |) stay in the word */
+const parts=t=>{const m=/^([.,;:!?"'()«»“”‘’\[\]{}<>*—–-]*)(.*?)([.,;:!?"'()«»“”‘’\[\]{}<>*—–-]*)$/u.exec(t);return {lead:m[1],core:m[2],trail:m[3]}};
+const caseLike=(src,w)=>/^\p{Lu}/u.test(src)&&!/^\p{Lu}+$/u.test(src)&&src.length>1?w[0].toUpperCase()+w.slice(1):w;
+function fixEnglish(ws){
+  if(!EN||!EN.all.size)return ws;
+  let out=ws.map(w=>({...w}));
+  /* lone signs that stand for the word I */
+  out.forEach((w,k)=>{const nx=out[k+1],p=parts(w.text);if(/^[|l§i]$/.test(p.core)||(p.core==='T'&&w.confidence<90&&nx&&/^[a-z]/.test(nx.text)))w.text=p.lead+'I'+p.trail});
+  /* look-alike letters, only in words the engine was unsure of */
+  out.forEach((w,k)=>{const {lead,core,trail}=parts(w.text);if(!core||isWord(core))return;
+    const digits=/^\d+$/.test(core);if(w.confidence>=(digits?60:85))return;
+    if(digits&&!(out[k-1]&&/\p{L}/u.test(out[k-1].text)&&out[k+1]&&/\p{L}/u.test(out[k+1].text)))return;
+    const c=lookalikes(core).find(x=>/^[a-z]/i.test(x)&&isWord(x,EN.common))||lookalikes(core).find(x=>/^[a-z]/i.test(x)&&isWord(x));
+    if(c)w.text=lead+caseLike(core,c)+trail});
+  /* a word broken in two */
+  for(let k=0;k<out.length-1;k++){const a=parts(out[k].text),b=parts(out[k+1].text);if(!a.core||!b.core||a.trail||b.lead)continue;
+    if(isWord(a.core)&&isWord(b.core))continue;
+    const joined=a.core+b.core,cands=[joined,...lookalikes(joined)].filter(x=>x.length>=4);
+    const c=cands.find(x=>isWord(x));if(c){out.splice(k,2,{text:a.lead+caseLike(a.core,c)+b.trail,confidence:Math.min(out[k].confidence,out[k+1].confidence)});k--}}
+  /* two words run together */
+  out=out.flatMap(w=>{const {lead,core,trail}=parts(w.text);if(core.length<5||!/^[a-z]+$/i.test(core)||isWord(core))return [w];
+    const lc=core.toLowerCase();
+    for(let d=0;d<lc.length;d++)for(const i of [Math.floor(lc.length/2)+d,Math.floor(lc.length/2)-d]){
+      if(i<2||i>lc.length-2)continue;
+      if(isWord(lc.slice(0,i),EN.common)&&isWord(lc.slice(i),EN.common))return [{...w,text:lead+core.slice(0,i)},{...w,text:core.slice(i)+trail}]}
+    return [w]});
+  /* writing lines and wavy marks read as dashes */
+  return out.filter(w=>!/^[~_=]+$/.test(w.text)&&!/^[—–-]{2,}$/.test(w.text));
+}
 function lineWords(l){
-  const ws=(l.words||[]).slice();
+  let ws=(l.words||[]).slice();
   /* English "I" read as "1": only when the engine itself is unsure (a real digit scores 95 and up) and a word follows */
   if(lang==='eng')ws.forEach((w,k)=>{const nx=ws[k+1],pv=ws[k-1];if(w.text==='1'&&w.confidence<90&&(nx?/^[a-z]/.test(nx.text):pv&&/[,.]$/.test(pv.text)))ws[k]={...w,text:'I'}});
   /* a lone symbol before the first word is usually a crumb of the line the frame cut through; a list number before a capital stays */
   if(ws.length>1&&ws[0].text.length===1&&!/\p{L}/u.test(ws[0].text)&&ws[0].confidence<75&&!(/\d/.test(ws[0].text)&&/^\p{Lu}/u.test(ws[1].text)))ws.shift();
+  if(lang==='eng')ws=fixEnglish(ws);
   return ws.length?ws.map(w=>w.text).join(' '):(l.text||'').trim();
 }
-function fromBlocks(data){
+/* a line of noise: the engine was unsure and most of its "words" are not English words */
+function junkLine(tx,c){
+  if(lang!=='eng'||!EN||!EN.all.size||c>=70)return false;
+  const ws=tx.split(/\s+/).map(w=>parts(w).core).filter(w=>/\p{L}/u.test(w));
+  if(!ws.length)return true;
+  if(c<60&&!ws.some(w=>w.length>=3&&isWord(w)))return true;
+  return ws.filter(w=>isWord(w)).length/ws.length<.5;
+}
+function fromBlocks(data,H){
   const L=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach((l,li)=>L.push({l,brk:li===0}))));
   if(!L.length)return data.text||'';
   const rows=rowsOf(L.filter(x=>x.l.confidence>=40));
   let out='',first=true,brk=false;
   rows.forEach((r,i)=>{
     const c=Math.max(...r.items.map(x=>x.l.confidence));brk=brk||r.items[0].brk;
-    if((i===0||i===rows.length-1)&&c<60)return;
-    const tx=r.items.map(x=>lineWords(x.l)).filter(Boolean).join(' ');if(!tx)return;
+    /* the first or last line cut by the frame: it touches the edge of the picture and is read badly */
+    const top=Math.min(...r.items.map(x=>x.l.bbox?x.l.bbox.y0:0)),bot=Math.max(...r.items.map(x=>x.l.bbox?x.l.bbox.y1:0)),m=H?H*.01+2:0;
+    if(c<60&&((i===0&&(!H||top<=m))||(i===rows.length-1&&(!H||bot>=H-m))))return;
+    const tx=r.items.map(x=>lineWords(x.l)).filter(Boolean).join(' ');if(!tx||junkLine(tx,c))return;
     out+=(first?'':(brk?'\n\n':'\n'))+tx;first=false;brk=false;
   });
   return out;
@@ -515,13 +631,30 @@ async function ocrPass(w,c,psm){
      is chosen for each part of the picture, so a shadow near the spine does not swallow the start of the lines */
   await w.setParameters({tessedit_pageseg_mode:psm,thresholding_method:'2',preserve_interword_spaces:'0'});
   const {data}=await w.recognize(c,{},{text:true,blocks:true});
-  return {text:fromBlocks(data),conf:data.confidence||0};
+  return {text:fromBlocks(data,c.height),conf:data.confidence||0};
 }
 const letters=s=>(s.match(/[\p{L}\p{N}]/gu)||[]).length;
+/* numbers and equations. Tesseract often runs a formula together and drops spaces and commas in it:
+   "24 x __=12910R1,291/24 =\"" becomes "24 x ___ = 1,291 OR 1,291 / 24 = ?". A number keeps its comma if the same
+   number is written with a comma elsewhere in the text. */
+function fixMath(s){
+  const withComma=new Map();(s.match(/\d{1,3}(?:,\d{3})+/g)||[]).forEach(n=>withComma.set(n.replace(/,/g,''),n));
+  s=s.split('\n').map(line=>{
+    if(!line.includes('='))return line;
+    return line.replace(/\s*=\s*/g,' = ')
+      .replace(/(\d)[0O]R(?=\s*\d)/g,'$1 OR ')
+      .replace(/([\d_)])\s*([\/+×÷*])\s*(?=[\d_(])/g,'$1 $2 ')
+      .replace(/_{2,}/g,' ___ ')
+      .replace(/=\s*["'”“]\s*$/,'= ?')
+      .replace(/[ \t]{2,}/g,' ').trim();
+  }).join('\n');
+  return s.replace(/(^|[^\d,])(\d{4,})(?![\d,])/g,(m,a,n)=>a+(withComma.get(n)||n));
+}
 function clean(s){
   s=s.replace(/\r/g,'').replace(/[‘’]/g,"'").replace(/[“”„]/g,'"').replace(/ﬁ/g,'fi').replace(/ﬂ/g,'fl');
   if(lang==='eng')s=s.replace(/(^|\s)\|(?=\s)/g,'$1I').replace(/(^|\s)\+[o>](?=\s)/g,'$1to');
-  s=s.replace(/[|¦_~]+/g,' ').replace(/(\p{L})-\n\s*(\p{Ll})/gu,'$1$2');
+  /* a run of underscores is a blank to fill in (kept for fixMath); single ones are noise */
+  s=s.replace(/[|¦~]+|(?<!_)_(?!_)/g,' ').replace(/(\p{L})-\n\s*(\p{Ll})/gu,'$1$2');
   const paras=[];
   for(const p of s.split(/\n\s*\n/)){
     const lines=p.split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).filter(l=>letters(l)>0);
@@ -537,7 +670,7 @@ function clean(s){
     else if(prev&&!/[.!?…:;"»)]$/.test(prev)&&/^\p{Ll}/u.test(out))paras[paras.length-1]=prev+' '+out;
     else paras.push(out);
   }
-  return paras.join('\n\n').trim();
+  return fixMath(paras.join('\n\n').trim());
 }
 /* ---------- Claude as the reader of the photo ---------- */
 const MODELS={quick:'claude-haiku-5-5',best:'claude-sonnet-5-5'};
@@ -619,7 +752,8 @@ async function readSel(){
     }
     if(!txt){
       const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
-      const c=crop();
+      if(lang==='eng')await enWords();
+      const c=scrub(crop());
       let best=await ocrPass(w,c,'4');
       if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
       if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
