@@ -1,7 +1,7 @@
 // Offline support for «Прочитай мне».
 // The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
 // When you change any file, bump VERSION so devices pick up the new copy.
-const VERSION = 'prochitai-v9';
+const VERSION = 'prochitai-v7';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'tess/tesseract.min.js', 'tess/worker.min.js',

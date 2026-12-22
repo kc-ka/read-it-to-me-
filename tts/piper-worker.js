@@ -225,18 +225,7 @@ function loadVoice(v) {
 }
 
 /* ---------- one sentence ---------- */
-// Equations are read as words: "24 x ___ = 1,291" → "24 times blank equals 1,291". A slash is read as "divided by" only
-// with spaces around it, as in an equation; "3/4" stays a fraction.
-const MATH = { en: ['times', 'divided by', 'equals', 'blank', 'what'], ru: ['умножить на', 'разделить на', 'равно', 'пропуск', 'сколько'], es: ['por', 'dividido entre', 'igual a', 'espacio', 'cuánto'] };
-function mathWords(t, lang) {
-  if (!/[=×÷_]|\d\s*[x×]\s*[\d_]|\d\s+\/\s+\d/.test(t)) return t;
-  const [mul, div, eq, blank, what] = MATH[/^ru/.test(lang) ? 'ru' : /^es/.test(lang) ? 'es' : 'en'];
-  return t.replace(/([\d_])\s*[x×]\s*(?=[\d_])/g, `$1 ${mul} `).replace(/([\d_])\s*÷\s*/g, `$1 ${div} `)
-    .replace(/([\d_])\s+\/\s+(?=[\d_])/g, `$1 ${div} `).replace(/_{2,}/g, ` ${blank} `)
-    .replace(/=\s*\?/g, ` ${eq} ${what}?`).replace(/=/g, ` ${eq} `);
-}
 function clean(t, lang) {
-  t = mathWords(t, lang);
   if (/^en/.test(lang)) t = t.replace(/\bMrs\.(?=\s+[A-Z])/g, 'Missus').replace(/\bMr\.(?=\s+[A-Z])/g, 'Mister').replace(/\bMs\.(?=\s+[A-Z])/g, 'Miz')
     .replace(/\bDr\.(?=\s+[A-Z])/g, 'Doctor').replace(/\bSt\.(?=\s+[A-Z])/g, 'Saint');
   return t.replace(/[‘’ʼ]/g, "'").replace(/[“”«»„]/g, '"').replace(/[‐‑‒–]/g, '-').replace(/\s+/g, ' ').trim();
