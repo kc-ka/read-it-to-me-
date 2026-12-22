@@ -92,6 +92,111 @@ function bySentence(ph, ids) {
   return out.filter(x => x.length);
 }
 
+/* ---------- Russian stress ---------- */
+// eSpeak NG puts Russian stress by its own rules and dictionary; it reads ё-less text («еще», «пошел») with the wrong
+// vowel and gets some word forms wrong. tts/ru-stress.txt lists, from the OpenRussian.org dictionary (CC BY-SA 4.0):
+//   word + "y" + n — the word is written without ё; the n-th vowel is ё (the text is fixed before eSpeak reads it);
+//   word + n        — eSpeak stresses this form wrongly; the n-th vowel carries the stress (fixed in eSpeak's phonemes).
+// Vowels are counted from 0. Words whose stress depends on meaning (за́мок / замо́к) are not listed.
+const RU_VOWELS = 'аеёиоуыэюя';
+const IPA_VOWELS = new Set('ʌiuaɑyɪoeɛɵɔəɐæɨʊ');
+let ruDict = null, ruTable = null;
+
+function loadRu() {
+  if (ruDict) return ruDict;
+  ruDict = (async () => {
+    const [txt, table] = await Promise.all([
+      getFile(new URL('./ru-stress.txt', import.meta.url).href, () => {}).then(b => new TextDecoder().decode(b)),
+      getFile(new URL('./ru-vowels.json', import.meta.url).href, () => {}).then(b => JSON.parse(new TextDecoder().decode(b)))
+    ]);
+    const map = new Map();
+    for (const line of txt.split('\n')) {
+      const m = /^([а-я]+)(y?)(\d)$/.exec(line.trim());
+      if (m) map.set(m[1], { yo: !!m[2], idx: +m[3] });
+    }
+    ruTable = table;
+    return map;
+  })();
+  ruDict.catch(() => { ruDict = null; });
+  return ruDict;
+}
+
+// Returns the text with ё restored and the list of word forms, in text order, whose stress has to be moved: [{word, idx}].
+function ruPrepare(text, map) {
+  const fixes = [];
+  const out = text.replace(/[\p{L}]+/gu, word => {
+    const lower = word.toLowerCase();
+    if (!/^[а-яё]+$/.test(lower)) return word;
+    const e = map.get(lower.replace(/ё/g, 'е'));
+    if (!e) return word;
+    if (e.yo) {
+      if (lower.includes('ё')) return word;
+      let v = -1;
+      return [...word].map(ch => {
+        if (RU_VOWELS.includes(ch.toLowerCase())) { v++; if (v === e.idx && ch.toLowerCase() === 'е') return ch === 'Е' ? 'Ё' : 'ё'; }
+        return ch;
+      }).join('');
+    }
+    fixes.push({ word: lower, idx: e.idx });
+    return word;
+  });
+  return { text: out, fixes };
+}
+
+// Same vowel classes as the script that built ru-vowels.json from eSpeak's own output.
+function ruFeatures(w, stress) {
+  const out = []; let vi = -1; const nv = [...w].filter(c => RU_VOWELS.includes(c)).length;
+  [...w].forEach((ch, i) => {
+    if (!RU_VOWELS.includes(ch)) return;
+    vi++;
+    const pr = i > 0 ? w[i - 1] : '';
+    const pc = !pr ? 'start' : RU_VOWELS.includes(pr) ? 'vowel' : 'ьъ'.includes(pr) ? 'sign' : 'жшц'.includes(pr) ? 'hard' : 'чщй'.includes(pr) ? 'soft' : 'cons';
+    const d = vi - stress, pos = d === 0 ? 'S' : d === -1 ? 'P1' : d < 0 ? 'P' : 'T';
+    out.push(`${ch}|${pos}|${pc}|${vi === nv - 1 && i === w.length - 1 ? 1 : 0}`);
+  });
+  return out;
+}
+
+// Moves the stress inside one word's phonemes and gives every vowel the form eSpeak itself uses for that position.
+function ruRestress(ph, word, idx) {
+  const at = []; ph.forEach((p, i) => { if (IPA_VOWELS.has(p)) at.push(i); });
+  const keys = ruFeatures(word, idx);
+  if (at.length !== keys.length) return ph;
+  const out = ph.slice();
+  keys.forEach((k, j) => { const v = ruTable[k]; if (v) out[at[j]] = v; });
+  let s = at[idx];
+  // eSpeak puts the mark before the j of a word-initial е, ё, ю, я («ˈjaɕik»), otherwise right before the vowel
+  if (idx === 0 && /^[еёюя]/.test(word) && s > 0 && out[s - 1] === 'j') s--;
+  out.splice(s, 0, 'ˈ');
+  return out.filter((p, i) => !((p === 'ˈ' || p === 'ˌ') && i !== s));
+}
+
+// Applies the fixes to eSpeak's phonemes (an array of sentences, each an array of symbols). eSpeak sometimes joins short
+// words («не было» becomes one word), so words are not matched by count: each listed word is read alone, and its
+// phonemes are looked for in the sentence, in text order. A word that eSpeak read differently in the sentence is left as it is.
+const BREAK = new Set([' ', ',', '.', '!', '?', ';', ':', '…', '—', '–', '(', ')']);
+const edge = (arr, i) => i < 0 || i >= arr.length || BREAK.has(arr[i]);
+async function ruApply(parts, fixes, phon) {
+  const out = parts.map(p => p.slice());
+  let pi = 0, pos = 0;
+  for (const f of fixes) {
+    const w = (await phon(f.word, 'ru')).flat().filter(p => !BREAK.has(p));
+    if (!w.length) continue;
+    const fixed = ruRestress(w, f.word, f.idx);
+    search: for (let p = pi; p < out.length; p++) {
+      const arr = out[p];
+      for (let i = p === pi ? pos : 0; i + w.length <= arr.length; i++) {
+        if (!edge(arr, i - 1) || !edge(arr, i + w.length)) continue;
+        let k = 0; while (k < w.length && arr[i + k] === w[k]) k++;
+        if (k < w.length) continue;
+        arr.splice(i, w.length, ...fixed); pi = p; pos = i + fixed.length;
+        break search;
+      }
+    }
+  }
+  return out;
+}
+
 /* ---------- voices (one in memory at a time) ---------- */
 let current = null; // { key, session, config }
 let loading = null;
@@ -136,7 +241,10 @@ async function synth({ text, voice, speed }) {
   const [v, phon] = await Promise.all([loadVoice(voice), loadPhonemizer(() => {})]);
   const c = v.config, inf = c.inference || {}, rate = (c.audio && c.audio.sample_rate) || 22050;
   const lang = (c.espeak && c.espeak.voice) || 'en-us';
-  const parts = await phon(clean(text, lang), lang);
+  let input = clean(text, lang), fixes = [];
+  if (lang === 'ru') { try { const r = ruPrepare(input, await loadRu()); input = r.text; fixes = r.fixes; } catch (e) { /* no stress list: eSpeak alone */ } }
+  let parts = await phon(input, lang);
+  if (fixes.length) { try { parts = await ruApply(parts, fixes, phon); } catch (e) { /* keep eSpeak's reading */ } }
   const t0 = performance.now(), waves = [];
   for (const ph of parts) {
     const ids = toIds(ph, c.phoneme_id_map || {});
@@ -154,7 +262,7 @@ async function synth({ text, voice, speed }) {
   const gap = Math.round(rate * 0.2 / (speed || 1)), len = waves.reduce((a, w) => a + w.length, 0) + gap * (waves.length - 1);
   const pcm = new Float32Array(len); let o = 0;
   waves.forEach((w, i) => { pcm.set(w, o); o += w.length + (i < waves.length - 1 ? gap : 0); });
-  return { pcm, rate, ms: Math.round(performance.now() - t0) };
+  return { pcm, rate, ms: Math.round(performance.now() - t0), phonemes: parts.map(x => x.join('')).join(' ') };
 }
 
 /* ---------- one job at a time; the page can drop jobs it no longer needs ---------- */
@@ -167,7 +275,7 @@ async function pump() {
     const job = queue.shift();
     try {
       const r = await synth(job);
-      postMessage({ type: 'audio', id: job.id, pcm: r.pcm, rate: r.rate, ms: r.ms }, [r.pcm.buffer]);
+      postMessage({ type: 'audio', id: job.id, pcm: r.pcm, rate: r.rate, ms: r.ms, phonemes: r.phonemes }, [r.pcm.buffer]);
     } catch (e) {
       postMessage({ type: 'error', id: job.id, message: String(e && e.message || e) });
     }
