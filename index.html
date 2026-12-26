@@ -59,6 +59,7 @@ button,select,textarea,input{font:inherit;color:inherit}
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2" fill="currentColor"/></symbol>
   <symbol id="i-prev" viewBox="0 0 24 24"><rect x="5" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M19 7v10a.8.8 0 0 1-1.2.7l-8.3-5a.8.8 0 0 1 0-1.4l8.3-5A.8.8 0 0 1 19 7z" fill="currentColor"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><rect x="16.4" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M5 7v10a.8.8 0 0 0 1.2.7l8.3-5a.8.8 0 0 0 0-1.4l-8.3-5A.8.8 0 0 0 5 7z" fill="currentColor"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6.5 9.8V19h4v-5h3v5h4V9.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -114,6 +115,12 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
 .keyrow input{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
 .keyrow .btn{min-height:48px;padding:8px 14px}
 .linkbtn{background:none;border:0;padding:6px 0;color:var(--pen);font-weight:600;cursor:pointer;min-height:44px}
+#setOpen{width:100%;margin-top:4px}
+.pinbox{margin-top:12px;padding:14px;border:1.5px solid var(--line);border-radius:14px}
+.pin{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:22px;letter-spacing:.3em}
+.pinrow{display:flex;gap:8px;margin-top:10px}.pinrow .btn{flex:1;min-height:48px}
+.btn.danger{color:#b42318;border-color:#f1b5ae}
+#setBox{margin-top:12px}
 </style>
 <main>
 <section id="vStart" class="view"><div class="wrap">
@@ -152,15 +159,33 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
  <details class="voice ocrset" id="ocrSet">
   <summary><span data-t="ocrSum">Распознавание текста</span><span class="sumval" id="ocrSumVal"></span></summary>
   <div class="field"><div class="seg" data-seg="engine" role="radiogroup"></div></div>
+  <p class="note" id="engWarn" hidden></p>
+  <!-- the key and the model sit behind a PIN, so a child cannot remove the key by accident -->
+  <button class="btn" type="button" id="setOpen" aria-expanded="false" aria-controls="setBox"><svg aria-hidden="true"><use href="#i-lock"/></svg><span id="setOpenLbl" data-t="setOpen">Настроить Claude</span></button>
+  <div id="pinBox" class="pinbox" hidden>
+   <label class="lbl" for="pin1" id="pin1Lbl"></label>
+   <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" class="pin">
+   <div id="pin2Row" hidden><label class="lbl" for="pin2" data-t="pinAgain">PIN ещё раз</label><input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" class="pin"></div>
+   <p class="note" id="pinHint"></p>
+   <p class="err" id="pinErr" role="alert" hidden></p>
+   <div class="pinrow"><button class="btn primary" type="button" id="pinGo"></button><button class="btn" type="button" id="pinCancel" data-t="cancel">Отмена</button></div>
+   <button class="linkbtn" type="button" id="pinReset" data-t="pinReset" hidden>Сбросить PIN</button>
+   <div id="pinResetBox" hidden><p class="note" data-t="pinResetNote">Сброс удалит ключ Claude с этого телефона. Ключ можно вставить заново из Claude Console.</p>
+    <div class="pinrow"><button class="btn danger" type="button" id="pinResetGo" data-t="pinResetGo">Удалить ключ и PIN</button><button class="btn" type="button" id="pinResetNo" data-t="cancel">Отмена</button></div></div>
+  </div>
+  <div id="setBox" hidden>
   <p class="note" id="engNote"></p>
   <div id="keyBox" hidden>
    <label class="lbl" for="apiKey" data-t="keyLbl">Ключ Claude API</label>
    <div class="keyrow"><input id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"><button class="btn" type="button" id="keySave" data-t="save">Сохранить</button></div>
    <p class="note" id="keyState"></p>
    <button class="linkbtn" type="button" id="keyDel" data-t="keyDel" hidden>Удалить ключ</button>
+   <div id="keyDelBox" hidden><p class="note" data-t="keyDelAsk">Удалить ключ с этого телефона?</p>
+    <div class="pinrow"><button class="btn danger" type="button" id="keyDelGo" data-t="delete">Удалить</button><button class="btn" type="button" id="keyDelNo" data-t="cancel">Отмена</button></div></div>
    <p class="note"><span data-t="keyHelp">Ключ создаётся в Claude Console:</span> <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">platform.claude.com/keys/api-keys</a></p>
   </div>
   <div class="field" id="modelBox"><span class="lbl" data-t="modelLbl">Модель</span><div class="seg" data-seg="model" role="radiogroup"></div><p class="note" data-t="modelNote">«Точнее» лучше справляется с трудными фото, но отвечает медленнее.</p></div>
+  </div>
  </details>
  <p class="err" id="startErr" role="alert" hidden></p>
 </div></section>
@@ -290,6 +315,8 @@ const store={
   get(k,d){try{const v=localStorage.getItem('pm.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem('pm.'+k,JSON.stringify(v))}catch(e){}}
 };
+/* Claude settings: open after the PIN (see the PIN block further down) */
+let setUnlocked=false,pinMode='';
 const LANGS=[{id:'eng',bcp:'en',def:'en-US',name:'English'},{id:'rus',bcp:'ru',def:'ru-RU',name:'Русский'},{id:'spa',bcp:'es',def:'es-ES',name:'Español'}];
 const LANG_BYTES={eng:2952873,rus:2679598,spa:2100190};
 const SPEEDS=[0.5,0.75,1,1.25,1.5];
@@ -308,7 +335,7 @@ noteKey:'Фото отправляется в Claude через ваш ключ 
 noteNeedKey:'Чтобы включить Claude, вставьте ключ API. Пока текст распознаётся на устройстве.',
 noteNoSample:'В этом окне Claude недоступен, текст распознаётся на устройстве.',
 noteDevice:'Работает без интернета, но хуже справляется с тенями, крупными заголовками и картинками.',
-keyLbl:'Ключ Claude API',save:'Сохранить',keyDel:'Удалить ключ',keyHelp:'Ключ создаётся в Claude Console:',
+keyLbl:'Ключ Claude API',save:'Сохранить',keyDel:'Удалить ключ',keyHelp:'Ключ создаётся в Claude Console:',setOpen:'Настроить Claude',setClose:'Закрыть настройки Claude',pinNew:'Новый PIN',pinAgain:'PIN ещё раз',pinNewHint:'4–8 цифр. PIN закрывает ключ и модель от случайных нажатий.',pinEnter:'PIN',pinEnterHint:'Введите PIN, чтобы открыть ключ и модель.',pinSave:'Сохранить',pinOpen:'Открыть',cancel:'Отмена',delete:'Удалить',pinShort:'Введите от 4 до 8 цифр.',pinDiff:'PIN не совпали. Введите одинаковые.',pinWrong:'PIN не подошёл. Введите его ещё раз.',pinReset:'Сбросить PIN',pinResetNote:'Сброс удалит ключ Claude с этого телефона. Ключ можно вставить заново из Claude Console.',pinResetGo:'Удалить ключ и PIN',keyDelAsk:'Удалить ключ с этого телефона?',engWarnNoKey:'Ключ Claude не вставлен, поэтому текст распознаётся на телефоне.',
 keySaved:'Ключ сохранён только на этом устройстве: {k}',keyNone:'Ключ хранится только на этом устройстве.',keyBad:'Ключ должен начинаться с sk-ant-',
 modelLbl:'Модель',mQuick:'Быстрая',mBest:'Точнее',modelNote:'«Точнее» лучше справляется с трудными фото, но отвечает медленнее.',
 claudeBusy:'Claude читает текст…',fallback:'Claude не ответил ({e}), поэтому текст распознан на устройстве.',offlineNote:'Нет интернета, поэтому текст распознан на телефоне.',
@@ -327,7 +354,7 @@ noteKey:'The photo is sent to Claude with your API key. Without internet, the te
 noteNeedKey:'To turn on Claude, paste an API key. Until then, the text is recognized on this device.',
 noteNoSample:'Claude is not available in this window, so the text is recognized on this device.',
 noteDevice:'Works without internet, but handles shadows, large headings and pictures less well.',
-keyLbl:'Claude API key',save:'Save',keyDel:'Remove key',keyHelp:'Create a key in the Claude Console:',
+keyLbl:'Claude API key',save:'Save',keyDel:'Remove key',keyHelp:'Create a key in the Claude Console:',setOpen:'Set up Claude',setClose:'Close Claude settings',pinNew:'New PIN',pinAgain:'PIN again',pinNewHint:'4–8 digits. The PIN keeps the key and model safe from accidental taps.',pinEnter:'PIN',pinEnterHint:'Enter the PIN to open the key and model.',pinSave:'Save',pinOpen:'Open',cancel:'Cancel',delete:'Remove',pinShort:'Enter 4 to 8 digits.',pinDiff:'The PINs are different. Enter the same one twice.',pinWrong:"That PIN didn't match. Enter it again.",pinReset:'Reset PIN',pinResetNote:'Resetting removes the Claude key from this phone. You can paste it again from the Claude Console.',pinResetGo:'Remove key and PIN',keyDelAsk:'Remove the key from this phone?',engWarnNoKey:"The Claude key isn't added, so the text is recognized on this phone.",
 keySaved:'Key saved on this device only: {k}',keyNone:'The key is stored on this device only.',keyBad:'The key should start with sk-ant-',
 modelLbl:'Model',mQuick:'Fast',mBest:'More accurate',modelNote:'“More accurate” handles hard photos better but answers more slowly.',
 claudeBusy:'Claude is reading the text…',fallback:"Claude didn't answer ({e}), so the text was recognized on this device.",offlineNote:'No internet, so the text was recognized on this phone.',
@@ -342,7 +369,7 @@ const L=()=>LANGS.find(l=>l.id===lang);
 const synth=('speechSynthesis' in window)?window.speechSynthesis:null;
 
 /* ---------- views and interface language ---------- */
-function show(v){['vStart','vSel','vRead'].forEach(id=>{$('#'+id).hidden=id!==v});$('#btnHome').hidden=v==='vStart';window.scrollTo(0,0);if(v!=='vRead'&&playing)pause();if(v==='vStart'){$('#btnLast').hidden=!store.get('last','');$('#btnPhoto').hidden=!src}updBack()}
+function show(v){['vStart','vSel','vRead'].forEach(id=>{$('#'+id).hidden=id!==v});if(v!=='vStart'&&(setUnlocked||pinMode))lockSet();$('#btnHome').hidden=v==='vStart';window.scrollTo(0,0);if(v!=='vRead'&&playing)pause();if(v==='vStart'){$('#btnLast').hidden=!store.get('last','');$('#btnPhoto').hidden=!src}updBack()}
 function updBack(){$('#backLbl').textContent=src?t('back'):t('home')}
 function applyUI(){
   document.documentElement.lang=ui; document.title=t('app');
@@ -815,9 +842,50 @@ function renderEngine(){
   $('#keyState').textContent=k?t('keySaved').replace('{k}',k.slice(0,10)+'…'+k.slice(-4)):t('keyNone');
   $('#keyDel').hidden=!k;
   $('#ocrSumVal').textContent='· '+(useClaude()?t('engClaude'):t('engDevice'));
+  const w=$('#engWarn');w.hidden=!(engine==='claude'&&!IN_CLAUDE&&!k);w.textContent=t('engWarnNoKey');
+  renderSet();
 }
 $('#keySave').addEventListener('click',()=>{const v=$('#apiKey').value.trim();if(!/^sk-ant-/.test(v)){$('#keyState').textContent=t('keyBad');return}store.set('key',v);$('#apiKey').value='';renderEngine()});
-$('#keyDel').addEventListener('click',()=>{store.set('key','');renderEngine()});
+$('#keyDel').addEventListener('click',()=>{$('#keyDelBox').hidden=false;$('#keyDel').hidden=true});
+$('#keyDelNo').addEventListener('click',()=>{$('#keyDelBox').hidden=true;renderEngine()});
+$('#keyDelGo').addEventListener('click',()=>{store.set('key','');$('#keyDelBox').hidden=true;renderEngine()});
+/* ---------- Claude settings behind a PIN ----------
+   The key and the model are hidden until the PIN is entered; the PIN is set the first time. Only a hash of it is kept.
+   Forgetting the PIN is solved by a reset that also removes the key, so the reset gives nothing away. The settings close
+   again when the start screen is left or the app is reopened. */
+const pinHash=async v=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('prochitai-pin:'+v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+function renderSet(){
+  $('#setBox').hidden=!setUnlocked;
+  $('#setOpen').setAttribute('aria-expanded',String(setUnlocked));
+  $('#setOpenLbl').textContent=setUnlocked?t('setClose'):t('setOpen');
+  $('#setOpen').hidden=!!pinMode;
+}
+function pinShow(mode){
+  pinMode=mode;const nw=mode==='new';
+  $('#pinBox').hidden=false;$('#pin1').value='';$('#pin2').value='';$('#pinErr').hidden=true;$('#pinResetBox').hidden=true;
+  $('#pin1Lbl').textContent=nw?t('pinNew'):t('pinEnter');$('#pin2Row').hidden=!nw;
+  $('#pinHint').textContent=nw?t('pinNewHint'):t('pinEnterHint');
+  $('#pinGo').textContent=nw?t('pinSave'):t('pinOpen');$('#pinReset').hidden=nw;
+  renderSet();setTimeout(()=>$('#pin1').focus(),50);
+}
+function pinHide(){pinMode='';$('#pinBox').hidden=true;renderSet()}
+function lockSet(){setUnlocked=false;$('#keyDelBox').hidden=true;pinHide()}
+const pinErr=m=>{const e=$('#pinErr');e.textContent=m;e.hidden=false};
+$('#setOpen').addEventListener('click',()=>{if(setUnlocked){lockSet();return}pinShow(store.get('pin','')?'enter':'new')});
+$('#pinCancel').addEventListener('click',pinHide);
+$('#pinGo').addEventListener('click',async()=>{
+  const a=$('#pin1').value.trim();
+  if(!/^\d{4,8}$/.test(a)){pinErr(t('pinShort'));return}
+  if(pinMode==='new'){
+    if(a!==$('#pin2').value.trim()){pinErr(t('pinDiff'));return}
+    store.set('pin',await pinHash(a));
+  }else if(await pinHash(a)!==store.get('pin','')){pinErr(t('pinWrong'));$('#pin1').value='';return}
+  setUnlocked=true;pinHide();renderEngine();
+});
+['#pin1','#pin2'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('#pinGo').click()}));
+$('#pinReset').addEventListener('click',()=>{$('#pinResetBox').hidden=false;$('#pinReset').hidden=true});
+$('#pinResetNo').addEventListener('click',()=>{$('#pinResetBox').hidden=true;$('#pinReset').hidden=false});
+$('#pinResetGo').addEventListener('click',()=>{store.set('key','');store.set('pin','');setUnlocked=false;pinShow('new');renderEngine()});
 if(IN_CLAUDE){window.claude.use('sample').then(async s=>{if(!s)return;try{const lim=await s.limits();if(lim&&lim.images){sampleFn=s;renderEngine()}}catch(x){}}).catch(()=>{})}
 function cropBlob(){
   const W=src.width,H=src.height,x=Math.round(rect.x*W),y=Math.round(rect.y*H),w=Math.max(8,Math.round(rect.w*W)),h=Math.max(8,Math.round(rect.h*H)),m=Math.max(w,h);
