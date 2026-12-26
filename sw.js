@@ -1,7 +1,7 @@
 // Offline support for «Прочитай мне».
 // The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
 // When you change any file, bump VERSION so devices pick up the new copy.
-const VERSION = 'prochitai-v11';
+const VERSION = 'prochitai-v12';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'tess/tesseract.min.js', 'tess/worker.min.js',
@@ -12,9 +12,15 @@ const SHELL = [
   'fonts/golos-text-cyrillic-400-normal.woff2', 'fonts/golos-text-cyrillic-600-normal.woff2', 'fonts/golos-text-cyrillic-700-normal.woff2',
   'fonts/opendyslexic-latin-400-normal.woff2', 'fonts/opendyslexic-latin-700-normal.woff2'
 ];
+// Saved at install too, so text can be recognized without internet in any of the three languages even if that
+// language was never used online. If one of them fails to download, the app still installs; it is fetched on first use.
+const EXTRA = [
+  'lang/eng.traineddata.gz', 'lang/rus.traineddata.gz', 'lang/spa.traineddata.gz', 'lang/en-words.txt',
+  'tts/ru-stress.txt', 'tts/ru-vowels.json'
+];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).then(() => Promise.allSettled(EXTRA.map(u => c.add(u))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
