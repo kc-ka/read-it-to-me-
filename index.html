@@ -305,7 +305,7 @@ noteDevice:'Работает без интернета, но хуже справ
 keyLbl:'Ключ Claude API',save:'Сохранить',keyDel:'Удалить ключ',keyHelp:'Ключ создаётся в Claude Console:',
 keySaved:'Ключ сохранён только на этом устройстве: {k}',keyNone:'Ключ хранится только на этом устройстве.',keyBad:'Ключ должен начинаться с sk-ant-',
 modelLbl:'Модель',mQuick:'Быстрая',mBest:'Точнее',modelNote:'«Точнее» лучше справляется с трудными фото, но отвечает медленнее.',
-claudeBusy:'Claude читает текст…',fallback:'Claude не ответил ({e}), поэтому текст распознан на устройстве.',
+claudeBusy:'Claude читает текст…',fallback:'Claude не ответил ({e}), поэтому текст распознан на устройстве.',offlineNote:'Нет интернета, поэтому текст распознан на телефоне.',
 eKey:'ключ не подошёл',eLimit:'закончился лимит или баланс',eNet:'нет связи',eDenied:'нет разрешения',eOther:'ошибка',
 edPh:'Вставь или напечатай текст',empty:'Здесь появится текст.',uiSwitch:'Switch to English'},
 en:{app:'Read It to Me',startTitle:'Take a photo of the worksheet and draw a frame around the text',startLead:"I'll read it aloud and highlight each word as I go. You can change the speed.",langLbl:'Text language',camera:'Take a photo',gallery:'Choose a photo',typeText:'Type text',lastText:'Open the last text',illAlt:'A worksheet, a frame around some lines and a speaker',
@@ -324,7 +324,7 @@ noteDevice:'Works without internet, but handles shadows, large headings and pict
 keyLbl:'Claude API key',save:'Save',keyDel:'Remove key',keyHelp:'Create a key in the Claude Console:',
 keySaved:'Key saved on this device only: {k}',keyNone:'The key is stored on this device only.',keyBad:'The key should start with sk-ant-',
 modelLbl:'Model',mQuick:'Fast',mBest:'More accurate',modelNote:'“More accurate” handles hard photos better but answers more slowly.',
-claudeBusy:'Claude is reading the text…',fallback:"Claude didn't answer ({e}), so the text was recognized on this device.",
+claudeBusy:'Claude is reading the text…',fallback:"Claude didn't answer ({e}), so the text was recognized on this device.",offlineNote:'No internet, so the text was recognized on this phone.',
 eKey:"the key didn't work",eLimit:'usage limit or balance ran out',eNet:'no connection',eDenied:'no permission',eOther:'an error',
 edPh:'Paste or type text here',empty:'The text will appear here.',uiSwitch:'Переключить на русский'}
 };
@@ -404,8 +404,10 @@ $('#btnAll').addEventListener('click',()=>{rect={x:0,y:0,w:1,h:1};drawBox()});
 let worker=null, wLang=null, wReady=null, busyOn=false, stat={k:'prep'};
 const abs=p=>new URL(p,location.href).href;
 const mb=n=>(n/1048576).toLocaleString(loc(),{minimumFractionDigits:1,maximumFractionDigits:1});
+let claudeWait=false;
 function renderBusy(){
   if(!busyOn)return; const bar=$('#bar'),fill=$('#barFill');
+  if(claudeWait){bar.classList.add('ind');fill.style.width='';$('#busyTxt').textContent=t('claudeBusy');return}
   if(stat.k==='dict'){bar.classList.remove('ind');fill.style.width=Math.round(100*stat.got/stat.total)+'%';$('#busyTxt').textContent=t('dict').replace('{a}',mb(stat.got)).replace('{b}',mb(stat.total))}
   else if(stat.k==='claude'){bar.classList.add('ind');fill.style.width='';$('#busyTxt').textContent=t('claudeBusy')}
   else if(stat.k==='recog'){bar.classList.remove('ind');fill.style.width=Math.round(100*(stat.p||0))+'%';$('#busyTxt').textContent=t('recog')}
@@ -478,6 +480,7 @@ function scrub(c){
   const hs=[];for(let k=1;k<L;k++){if(!area[k])continue;const h=y1[k]-y0[k]+1,w=x1[k]-x0[k]+1;if(area[k]>=12&&h>=6&&h<H/4&&w<W/3)hs.push(h)}
   if(hs.length<8)return c;
   hs.sort((a,b)=>a-b);const med=hs[Math.floor(hs.length*.6)];
+  c.med=med;c.fracs=findFractions(L,x0,x1,y0,y1,area,med);
   const kill=new Uint8Array(L);let any=false;
   for(let k=1;k<L;k++){if(!area[k])continue;const h=y1[k]-y0[k]+1,w=x1[k]-x0[k]+1;
     if(h>3.2*med||(w>4*med&&h<.45*med)||w>.6*W||(area[k]/(w*h)<.08&&Math.max(w,h)>2.5*med)){kill[k]=1;any=true}}
@@ -493,6 +496,45 @@ function scrub(c){
     last=1e9;for(let y=H-1;y>=0;y--){if(tmp[y*W+x])last=y;if(last-y<=rd)mask[y*W+x]=1}}
   for(let i=0;i<N;i++)if(mask[i]&&!(lab[i]&&!kill[lab[i]])){const p=i*4;d[p]=d[p+1]=d[p+2]=255}
   g.putImageData(id,0,0);return c;
+}
+/* stacked fractions (3 over a bar over 10): Tesseract reads them as "=" or a stray digit. A short thick horizontal bar
+   with small spots right above it and right below it, inside its width, is taken for a fraction; its two parts are
+   read separately later (readFractions). Returns the boxes in canvas pixels. */
+function findFractions(L,x0,x1,y0,y1,area,med){
+  const out=[];
+  for(let k=1;k<L;k++){
+    if(!area[k])continue;const h=y1[k]-y0[k]+1,w=x1[k]-x0[k]+1;
+    if(h>.3*med||w<.5*med||w>6*med||area[k]/(w*h)<.6)continue;
+    const up=[],down=[];
+    for(let j=1;j<L;j++){
+      if(j===k||!area[j])continue;const hj=y1[j]-y0[j]+1,cx=(x0[j]+x1[j])/2;
+      if(hj<.35*med||hj>1.7*med||cx<x0[k]-.15*med||cx>x1[k]+.15*med)continue;
+      if(y1[j]<y0[k]&&y0[k]-y1[j]<.6*med)up.push(j);else if(y0[j]>y1[k]&&y0[j]-y1[k]<.6*med)down.push(j);
+    }
+    if(!up.length||!down.length)continue;
+    const box=js=>({x0:Math.min(...js.map(j=>x0[j])),y0:Math.min(...js.map(j=>y0[j])),x1:Math.max(...js.map(j=>x1[j])),y1:Math.max(...js.map(j=>y1[j]))});
+    const num=box(up),den=box(down);
+    /* the parts sit within the bar, not a line of text above an underline */
+    if(num.x1-num.x0>1.6*w||den.x1-den.x0>1.6*w)continue;
+    out.push({num,den,bar:{x0:x0[k],y0:y0[k],x1:x1[k],y1:y1[k]},x0:Math.min(num.x0,den.x0,x0[k]),x1:Math.max(num.x1,den.x1,x1[k]),y0:num.y0,y1:den.y1});
+  }
+  return out;
+}
+/* reads the two parts of each stacked fraction with digits only; keeps the fractions read with confidence */
+async function readFractions(w,c){
+  const out=[];
+  for(const f of (c.fracs||[]).slice(0,12)){
+    const part=async b=>{
+      const pad=Math.round(c.med*.3),bw=b.x1-b.x0+1+2*pad,bh=b.y1-b.y0+1+2*pad,sc=Math.min(4,Math.max(1,64/bh));
+      const t=document.createElement('canvas');t.width=Math.round(bw*sc)+20;t.height=Math.round(bh*sc)+20;
+      const g=t.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,t.width,t.height);g.imageSmoothingQuality='high';
+      g.drawImage(c,b.x0-pad,b.y0-pad,bw,bh,10,10,bw*sc,bh*sc);
+      const {data}=await w.recognize(t);return {t:(data.text||'').replace(/\s+/g,''),c:data.confidence||0};
+    };
+    const a=await part(f.num),b=await part(f.den);
+    if(/^\d{1,4}$/.test(a.t)&&/^\d{1,4}$/.test(b.t)&&a.c>=50&&b.c>=50&&+b.t>0)out.push({...f,text:a.t+'/'+b.t});
+  }
+  return out;
 }
 /* evens out shadows (a page curving into the spine, a hand over the sheet): divides each pixel by the local paper brightness */
 function flatten(src0){
@@ -592,7 +634,7 @@ function fixEnglish(ws){
       if(isWord(lc.slice(0,i),EN.common)&&isWord(lc.slice(i),EN.common))return [{...w,text:lead+core.slice(0,i)},{...w,text:core.slice(i)+trail}]}
     return [w]});
   /* writing lines and wavy marks read as dashes */
-  return out.filter(w=>!/^[~_=]+$/.test(w.text)&&!/^[—–-]{2,}$/.test(w.text));
+  return out.filter(w=>!/^~+$/.test(w.text)&&!/^[—–-]{2,}$/.test(w.text));
 }
 function lineWords(l){
   let ws=(l.words||[]).slice();
@@ -611,8 +653,39 @@ function junkLine(tx,c){
   if(c<60&&!ws.some(w=>w.length>=3&&isWord(w)))return true;
   return ws.filter(w=>isWord(w)).length/ws.length<.5;
 }
-function fromBlocks(data,H){
-  const L=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach((l,li)=>L.push({l,brk:li===0}))));
+/* puts recognized fractions into the lines: the word Tesseract made of the fraction ("=", "2") becomes "3/10", and
+   bits of the fraction read as separate words or lines are dropped */
+function placeFractions(L,fracs){
+  const inside=(wb,f)=>{const cx=(wb.x0+wb.x1)/2,cy=(wb.y0+wb.y1)/2;return cx>=f.x0-2&&cx<=f.x1+2&&cy>=f.y0-2&&cy<=f.y1+2};
+  for(const f of fracs){
+    const by=(f.bar.y0+f.bar.y1)/2;
+    let host=null,best=-1;
+    L.forEach(x=>{const b=x.l.bbox;if(!b||by<b.y0-(b.y1-b.y0)*.3||by>b.y1+(b.y1-b.y0)*.3)return;
+      const gap=Math.max(0,b.x0-f.x1,f.x0-b.x1);if(gap>3*(b.y1-b.y0))return;
+      const sc=-gap+(b.y1-b.y0);if(sc>best){best=sc;host=x}});
+    let placed=false;
+    L.forEach(x=>{
+      const ws=(x.l.words||[]).slice(),keep=[];
+      for(const wd of ws){
+        const wb=wd.bbox,over=wb&&Math.min(wb.x1,f.x1)-Math.max(wb.x0,f.x0)>.3*(wb.x1-wb.x0);
+        if(x===host&&over&&!placed){
+          /* a sign stuck to the misread fraction ("+7" for "+ 1/4") stays when that word reaches past the fraction */
+          const fw=f.x1-f.x0,lead=/^[+\-−×÷=<>]+/.exec(wd.text),tr=/([+\-−×÷=<>]+|[.,;:!?]+)$/.exec(wd.text);
+          const pre=lead&&wb.x0<f.x0-fw*.15?lead[0]+' ':'',post=tr&&wb.x1>f.x1+fw*.15?(/[.,;:!?]/.test(tr[0])?tr[0]:' '+tr[0]):'';
+          keep.push({...wd,text:pre+f.text+post,confidence:99});placed=true}
+        else if(wb&&(inside(wb,f)||(x===host&&over)))continue;
+        else keep.push(wd);
+      }
+      x.l={...x.l,words:keep,text:keep.map(k=>k.text).join(' ')};
+    });
+    if(!placed&&host){const ws=host.l.words.slice();let i=ws.findIndex(wd=>wd.bbox&&wd.bbox.x0>f.x0);if(i<0)i=ws.length;
+      ws.splice(i,0,{text:f.text,confidence:99,bbox:{x0:f.x0,y0:f.y0,x1:f.x1,y1:f.y1}});host.l={...host.l,words:ws,text:ws.map(k=>k.text).join(' ')}}
+  }
+  return L.filter(x=>(x.l.words||[]).length);
+}
+function fromBlocks(data,H,fracs){
+  let L=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach((l,li)=>L.push({l,brk:li===0}))));
+  if(fracs&&fracs.length)L=placeFractions(L,fracs);
   if(!L.length)return data.text||'';
   const rows=rowsOf(L.filter(x=>x.l.confidence>=40));
   let out='',first=true,brk=false;
@@ -631,7 +704,7 @@ async function ocrPass(w,c,psm){
      is chosen for each part of the picture, so a shadow near the spine does not swallow the start of the lines */
   await w.setParameters({tessedit_pageseg_mode:psm,thresholding_method:'2',preserve_interword_spaces:'0'});
   const {data}=await w.recognize(c,{},{text:true,blocks:true});
-  return {text:fromBlocks(data,c.height),conf:data.confidence||0};
+  return {text:fromBlocks(data,c.height),conf:data.confidence||0,data};
 }
 const letters=s=>(s.match(/[\p{L}\p{N}]/gu)||[]).length;
 /* numbers and equations. Tesseract often runs a formula together and drops spaces and commas in it:
@@ -643,7 +716,10 @@ function fixMath(s){
     if(!line.includes('='))return line;
     return line.replace(/\s*=\s*/g,' = ')
       .replace(/(\d)[0O]R(?=\s*\d)/g,'$1 OR ')
-      .replace(/([\d_)])\s*([\/+×÷*])\s*(?=[\d_(])/g,'$1 $2 ')
+      .replace(/([\d_)])\s*([+×÷*])\s*(?=[\d_(])/g,'$1 $2 ')
+      .replace(/(\d)\s*x\s*(?=\d|_)/g,'$1 x ')
+      /* a slash between short numbers is a fraction (3/4) and stays; with a long or comma number it is division */
+      .replace(/([\d,]+|_+)\s*\/\s*([\d,]+|_+)/g,(m,a,b)=>/^\d{1,3}$/.test(a)&&/^\d{1,3}$/.test(b)?a+'/'+b:a+' / '+b)
       .replace(/_{2,}/g,' ___ ')
       .replace(/=\s*["'”“]\s*$/,'= ?')
       .replace(/[ \t]{2,}/g,' ').trim();
@@ -709,6 +785,7 @@ function prompt(){
   '- Leave out lines cut off at the top or bottom edge so that only part of the letters shows, page numbers, running heads, and text from a neighbouring page or column that is only partly in the photo.\n'+
   '- Leave out pictures, icons and decorative symbols; do not describe them.\n'+
   '- Keep the original spelling, punctuation and capital letters. Do not correct, translate, summarise or complete anything.\n'+
+  '- Write math in plain text on one line: a stacked fraction as 3/10, a mixed number as 1 3/4, a power as 5^2, a square root as √16, multiplication and division signs as printed (×, ÷, x, /), a blank to fill in as ___. Do not solve anything.\n'+
   '- The text is most likely in '+name+'.\n'+
   'If there is no readable text, reply with exactly NO_TEXT.';
 }
@@ -719,7 +796,9 @@ async function claudeOCR(blob){
     return (r&&r.text)||'';
   }
   const key=store.get('key','');if(!key)throw Object.assign(new Error('no key'),{status:401});
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
+  /* a hanging network (school Wi‑Fi without internet) must not keep the child waiting: the text recognized on the
+     device, ready by then, is used instead */
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),model==='best'?20000:12000);
   try{
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,
       headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
@@ -738,32 +817,57 @@ function claudeErr(e){
   if(!s&&(e.name==='TypeError'||e.name==='AbortError'))return t('eNet');
   return t('eOther');
 }
+/* on-device recognition (Tesseract) of the frame; returns '' if nothing was read */
+async function deviceOCR(){
+  const w=await ensureWorker(lang); if(!claudeWait){stat={k:'recog',p:0};renderBusy()}
+  if(lang==='eng')await enWords();
+  const c=scrub(crop());
+  let best=await ocrPass(w,c,'4');
+  if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
+  if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
+  if(c.fracs&&c.fracs.length&&best.data){
+    await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});
+    try{const fr=await readFractions(w,c);if(fr.length)best.text=fromBlocks(best.data,c.height,fr)}
+    finally{await w.setParameters({tessedit_char_whitelist:''})}
+  }
+  return clean(best.text);
+}
+/* Claude or the device is chosen by itself. With a key and a connection Claude reads the text; the device reads it at
+   the same time, so if Claude fails or does not answer in time its text is ready at once. Without a connection Claude
+   is not tried. After a network failure Claude is skipped for two minutes, so a class without internet does not wait
+   on every photo; when the phone reports it is back online, Claude is tried again. */
+let netDownUntil=0;
+window.addEventListener('online',()=>{netDownUntil=0});
 async function readSel(){
   if(busyOn||!src)return; err('#selErr'); setBusy(true); let note='';
   try{
     let txt='';
     if(useClaude()){
-      stat={k:'claude'};renderBusy();
-      try{
-        const raw=(await claudeOCR(await cropBlob())).replace(/^```[a-z]*\n?|```\s*$/gi,'').trim();
-        if(/^NO_TEXT\b/.test(raw)){err('#selErr',t('noText'));return}
-        txt=clean(raw);
-      }catch(e){console.error(e);note=t('fallback').replace('{e}',claudeErr(e));txt=''}
+      const offline=navigator.onLine===false||Date.now()<netDownUntil;
+      if(offline)note=t('offlineNote');
+      else{
+        const blob=await cropBlob();
+        claudeWait=true;stat={k:'claude'};renderBusy();
+        const dev=deviceOCR().catch(e=>{console.error(e);return ''});
+        try{
+          const raw=(await claudeOCR(blob)).replace(/^```[a-z]*\n?|```\s*$/gi,'').trim();
+          if(/^NO_TEXT\b/.test(raw)){err('#selErr',t('noText'));return}
+          txt=clean(raw);
+        }catch(e){
+          console.error(e);
+          const net=!e.status&&(e.name==='TypeError'||e.name==='AbortError');
+          if(net)netDownUntil=Date.now()+120000;
+          note=net?t('offlineNote'):t('fallback').replace('{e}',claudeErr(e));
+        }finally{claudeWait=false}
+        if(!txt){stat={k:'recog',p:1};renderBusy();txt=await dev}
+      }
     }
-    if(!txt){
-      const w=await ensureWorker(lang); stat={k:'recog',p:0};renderBusy();
-      if(lang==='eng')await enWords();
-      const c=scrub(crop());
-      let best=await ocrPass(w,c,'4');
-      if(letters(best.text)<2){const alt=await ocrPass(w,flatten(c),'4');if(letters(alt.text)>letters(best.text))best=alt}
-      if(letters(best.text)<2){const alt=await ocrPass(w,c,'6');if(letters(alt.text)>letters(best.text))best=alt}
-      txt=clean(best.text);
-    }
+    if(!txt)txt=await deviceOCR();
     if(letters(txt)<2){err('#selErr',t('noText'));return}
     setText(txt);store.set('last',txt);show('vRead');
     const n=$('#ocrNote');n.textContent=note;n.hidden=!note;
   }catch(x){console.error(x);err('#selErr',t('ocrFail'))}
-  finally{setBusy(false)}
+  finally{claudeWait=false;setBusy(false)}
 }
 $('#btnRead').addEventListener('click',readSel);
 

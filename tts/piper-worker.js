@@ -225,7 +225,47 @@ function loadVoice(v) {
 }
 
 /* ---------- one sentence ---------- */
+// Equations are read as words: "24 x ___ = 1,291" → "24 times blank equals 1,291". A slash is read as "divided by" only
+// with spaces around it, as in an equation; "3/4" stays a fraction.
+const MATH = { en: ['times', 'divided by', 'equals', 'blank', 'what'], ru: ['умножить на', 'разделить на', 'равно', 'пропуск', 'сколько'], es: ['por', 'dividido entre', 'igual a', 'espacio', 'cuánto'] };
+// Fractions written 3/10 are read as fractions: "three tenths", «три десятых», «tres décimos»; "2 3/4" in English is
+// "two and three fourths". Other denominators: "3 over 25", «3 из 25» is avoided in favour of «3 дробь 25», "3 sobre 25".
+const ORD = {
+  en: { 2: ['half', 'halves'], 3: ['third'], 4: ['fourth'], 5: ['fifth'], 6: ['sixth'], 7: ['seventh'], 8: ['eighth'], 9: ['ninth'], 10: ['tenth'],
+    11: ['eleventh'], 12: ['twelfth'], 13: ['thirteenth'], 14: ['fourteenth'], 15: ['fifteenth'], 16: ['sixteenth'], 17: ['seventeenth'], 18: ['eighteenth'],
+    19: ['nineteenth'], 20: ['twentieth'], 100: ['hundredth'], 1000: ['thousandth'] },
+  ru: { 2: 'втор', 3: 'треть', 4: 'четвёрт', 5: 'пят', 6: 'шест', 7: 'седьм', 8: 'восьм', 9: 'девят', 10: 'десят', 11: 'одиннадцат', 12: 'двенадцат',
+    13: 'тринадцат', 14: 'четырнадцат', 15: 'пятнадцат', 16: 'шестнадцат', 17: 'семнадцат', 18: 'восемнадцат', 19: 'девятнадцат', 20: 'двадцат', 100: 'сот', 1000: 'тысячн' },
+  es: { 2: 'medio', 3: 'tercio', 4: 'cuarto', 5: 'quinto', 6: 'sexto', 7: 'séptimo', 8: 'octavo', 9: 'noveno', 10: 'décimo', 100: 'centésimo', 1000: 'milésimo' }
+};
+function fractionWords(a, b, k) {
+  const n = +a, d = +b, o = ORD[k][d];
+  if (k === 'en') return o ? `${a} ${n === 1 ? o[0] : (o[1] || o[0] + 's')}` : `${a} over ${b}`;
+  if (k === 'ru') {
+    if (!o) return `${a} дробь ${b}`;
+    const one = n % 10 === 1 && n % 100 !== 11, two = n % 10 === 2 && n % 100 !== 12;
+    const num = n === 1 ? 'одна' : n === 2 ? 'две' : a;
+    const end = d === 3 ? (one ? 'я' : 'их') : (one ? 'ая' : 'ых');
+    return `${one && n !== 1 ? a.slice(0, -1) + (a.length > 1 ? '0 одна' : 'одна') : two && n !== 2 ? a.slice(0, -1) + '0 две' : num} ${o}${end}`.replace(/^0 /, '');
+  }
+  return o ? `${n === 1 ? 'un' : a} ${o}${n === 1 ? '' : 's'}` : `${a} sobre ${b}`;
+}
+function mathWords(t, lang) {
+  if (!/[=×÷_]|\d\s*[x×]\s*[\d_]|\d\s+\/\s+\d|\d\/\d/.test(t)) return t;
+  const k = /^ru/.test(lang) ? 'ru' : /^es/.test(lang) ? 'es' : 'en';
+  const [mul, div, eq, blank, what] = MATH[k];
+  const frac = /(^|[^\d\/,.])(?:(\d{1,3})\s+)?(\d{1,3})\/(\d{1,4})(?![\d\/])(?=(\s*=)?)/g;
+  t = t.replace(frac, (m, pre, whole, a, b, eqAfter) => {
+    // "10/2 = 5" is a division, not "ten halves"
+    if (eqAfter && !whole && +b > 0 && +a >= +b && +a % +b === 0) return `${pre}${a} ${div} ${b}`;
+    return pre + (whole ? whole + (k === 'en' ? ' and ' : k === 'es' ? ' y ' : ' и ') : '') + fractionWords(a, b, k);
+  });
+  return t.replace(/([\d_])\s*[x×]\s*(?=[\d_])/g, `$1 ${mul} `).replace(/([\d_])\s*÷\s*/g, `$1 ${div} `)
+    .replace(/([\d_])\s+\/\s+(?=[\d_])/g, `$1 ${div} `).replace(/_{2,}/g, ` ${blank} `)
+    .replace(/=\s*\?/g, ` ${eq} ${what}?`).replace(/=/g, ` ${eq} `);
+}
 function clean(t, lang) {
+  t = mathWords(t, lang);
   if (/^en/.test(lang)) t = t.replace(/\bMrs\.(?=\s+[A-Z])/g, 'Missus').replace(/\bMr\.(?=\s+[A-Z])/g, 'Mister').replace(/\bMs\.(?=\s+[A-Z])/g, 'Miz')
     .replace(/\bDr\.(?=\s+[A-Z])/g, 'Doctor').replace(/\bSt\.(?=\s+[A-Z])/g, 'Saint');
   return t.replace(/[‘’ʼ]/g, "'").replace(/[“”«»„]/g, '"').replace(/[‐‑‒–]/g, '-').replace(/\s+/g, ' ').trim();
