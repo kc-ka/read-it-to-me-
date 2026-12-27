@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Прочитай мне</title>
 <meta name="description" content="Сфотографируй задание, обведи текст рамкой — и приложение прочитает его вслух с подсветкой слов и нужной скоростью.">
-<meta name="theme-color" content="#1d4ed8">
+<meta name="theme-color" content="#6744B9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -30,17 +30,18 @@
 /* VOICE: calm and friendly, few words, big targets; a tool used in class
    IDEA: a school worksheet with a ballpoint pen and a highlighter
    PICTURE: the photo with a yellow marker frame; then the text on tinted paper, the spoken word under a marker
-   COLOUR and TYPE: ballpoint-blue band, white paper, highlighter yellow; Golos Text for the interface, Andika for reading
-   LAYOUT: one column up to 760px, blue band on top, the working area, a fixed player at the bottom */
-:root{color-scheme:light dark;--bg:#fff;--ink:#16181d;--mut:#596073;--pen:#1d4ed8;--on-pen:#fff;--band:#1d4ed8;--line:#e0e4ed;--soft:#f1f4fa;--warn:#b42318;--mark:#ffe03d}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121419;--ink:#eceae4;--mut:#a3a9b7;--pen:#86a6ff;--on-pen:#0b1433;--band:#1a379a;--line:#2a2f3b;--soft:#1b1f28;--warn:#ffb4a8}}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark;--bg:#121419;--ink:#eceae4;--mut:#a3a9b7;--pen:#86a6ff;--on-pen:#0b1433;--band:#1a379a;--line:#2a2f3b;--soft:#1b1f28;--warn:#ffb4a8}
+   COLOUR and TYPE: the colours of the app icon: a soft blue-violet-coral band like its background, teal for actions like its speaker,
+     warm plum-grey neutrals, white paper, highlighter yellow for the spoken word; light only; Golos Text for the interface, Andika for reading
+   LAYOUT: one column up to 760px, the colour band on top, the working area, a fixed player at the bottom */
+/* --pen fills buttons (dark text on it, --on-pen); --pen-ink is the same teal dark enough for text and thin lines on white;
+   --ring is the focus outline; --sent marks the sentence being read; --band is the header */
+:root{color-scheme:light;--bg:#fff;--ink:#22131F;--mut:#6E5A6A;--pen:#0DC2A8;--on-pen:#2A0E28;--pen-ink:#08776A;--ring:#0A9C88;--line:#E8DEE6;--soft:#F7F2F6;--warn:#b42318;--mark:#ffe03d;--sent:rgba(13,194,168,.17);
+  --band:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),linear-gradient(180deg,rgba(255,255,255,.07),rgba(40,8,40,.1)),linear-gradient(100deg,#7494D7 0%,#5D61C8 14%,#6744B9 34%,#7E2F8E 56%,#B24386 74%,#D0556D 89%,#DD6462 100%)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,select,textarea,input{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 [hidden]{display:none!important}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
@@ -63,22 +64,21 @@ button,select,textarea,input{font:inherit;color:inherit}
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6.5 9.8V19h4v-5h3v5h4V9.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
  </defs>
 </svg>
 
 <style>
 .top{background:var(--band);color:#fff}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
-.top svg{width:28px;height:28px;color:var(--mark);flex:none}
-.top b{font-size:20px;font-weight:700;flex:1}
-.top .homebtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.top .logo{width:34px;height:34px;border-radius:9px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.top b{font-size:20px;font-weight:700;flex:1;text-shadow:0 1px 2px rgba(30,8,30,.35)}
+.top .homebtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1.5px solid rgba(255,255,255,.38);background:rgba(30,8,30,.28);color:#fff;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 .top .homebtn svg{width:22px;height:22px;color:#fff}
 .top .homebtn[hidden]{display:none}
-.ui-lang{min-height:44px;min-width:52px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:12px;font-weight:600;cursor:pointer}
+.ui-lang{min-height:44px;min-width:52px;border:1.5px solid rgba(255,255,255,.38);background:rgba(30,8,30,.28);color:#fff;border-radius:12px;font-weight:600;cursor:pointer}
 </style>
 <header class="top"><div class="wrap">
- <svg aria-hidden="true"><use href="#i-spk"/></svg>
+ <img class="logo" src="icons/icon-192.png" alt="" width="34" height="34">
  <b data-t="app">Прочитай мне</b>
  <button class="homebtn" id="btnHome" type="button" hidden><svg aria-hidden="true"><use href="#i-home"/></svg><span data-t="menu">Меню</span></button>
  <button class="ui-lang" id="uiLang" type="button">EN</button>
@@ -96,7 +96,7 @@ h1{font-size:clamp(26px,6.4vw,36px);line-height:1.12;margin:6px 0 10px;text-wrap
 .seg button{flex:1 1 0;min-height:46px;padding:8px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;touch-action:manipulation}
 .seg button[aria-checked=true]{background:var(--pen);color:var(--on-pen);border-color:var(--pen)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:10px 18px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;position:relative;text-align:center}
-.btn:focus-within{outline:3px solid var(--pen);outline-offset:2px}
+.btn:focus-within{outline:3px solid var(--ring);outline-offset:2px}
 .btn.primary{background:var(--pen);color:var(--on-pen);border-color:var(--pen)}
 .btn.big{min-height:66px;font-size:19px;width:100%;border-radius:18px}
 .btn svg{width:24px;height:24px;flex:none}
@@ -107,14 +107,14 @@ h1{font-size:clamp(26px,6.4vw,36px);line-height:1.12;margin:6px 0 10px;text-wrap
 .last{margin-top:10px;width:100%}
 .err{color:var(--warn);font-weight:600;margin:14px 0 0}
 .note{font-size:14px;line-height:1.45;color:var(--mut);margin:8px 0 12px}
-.note a{color:var(--pen)}
+.note a{color:var(--pen-ink)}
 details.ocrset{margin-top:16px}
 details.ocrset summary{gap:8px}
 details.ocrset .sumval{color:var(--mut);font-weight:500}
 .keyrow{display:flex;gap:8px}
 .keyrow input{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
 .keyrow .btn{min-height:48px;padding:8px 14px}
-.linkbtn{background:none;border:0;padding:6px 0;color:var(--pen);font-weight:600;cursor:pointer;min-height:44px}
+.linkbtn{background:none;border:0;padding:6px 0;color:var(--pen-ink);font-weight:600;cursor:pointer;min-height:44px}
 #setOpen{width:100%;margin-top:4px}
 .pinbox{margin-top:12px;padding:14px;border:1.5px solid var(--line);border-radius:14px}
 .pin{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:22px;letter-spacing:.3em}
@@ -128,22 +128,22 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
   <svg viewBox="0 0 400 236" role="img" data-ta="illAlt" aria-label="Лист с заданием, рамка вокруг строк и динамик">
    <ellipse cx="180" cy="224" rx="122" ry="8" fill="#000" opacity=".09"/>
    <g transform="rotate(-4 180 118)">
-    <rect x="80" y="16" width="200" height="200" rx="10" fill="#fff" stroke="#d6dbe6" stroke-width="1.5"/>
-    <rect x="100" y="36" width="92" height="10" rx="5" fill="#1d4ed8" opacity=".85"/>
+    <rect x="80" y="16" width="200" height="200" rx="10" fill="#fff" stroke="#E2D6DF" stroke-width="1.5"/>
+    <rect x="100" y="36" width="92" height="10" rx="5" fill="#08776A" opacity=".85"/>
     <rect x="98" y="93" width="62" height="16" rx="3" fill="#ffe03d"/>
-    <g fill="#c6ccd9">
+    <g fill="#D9CCD6">
      <rect x="100" y="64" width="160" height="7" rx="3.5"/><rect x="100" y="80" width="138" height="7" rx="3.5"/>
      <rect x="100" y="97" width="156" height="7" rx="3.5"/><rect x="100" y="113" width="122" height="7" rx="3.5"/>
      <rect x="100" y="146" width="150" height="7" rx="3.5"/><rect x="100" y="162" width="132" height="7" rx="3.5"/>
      <rect x="100" y="178" width="156" height="7" rx="3.5"/><rect x="100" y="194" width="94" height="7" rx="3.5"/>
     </g>
-    <rect x="90" y="88" width="180" height="42" rx="6" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="9 6"/>
-    <g fill="#fff" stroke="#1d4ed8" stroke-width="3"><circle cx="90" cy="88" r="6"/><circle cx="270" cy="88" r="6"/><circle cx="90" cy="130" r="6"/><circle cx="270" cy="130" r="6"/></g>
+    <rect x="90" y="88" width="180" height="42" rx="6" fill="none" stroke="#08776A" stroke-width="3" stroke-dasharray="9 6"/>
+    <g fill="#fff" stroke="#08776A" stroke-width="3"><circle cx="90" cy="88" r="6"/><circle cx="270" cy="88" r="6"/><circle cx="90" cy="130" r="6"/><circle cx="270" cy="130" r="6"/></g>
    </g>
-   <circle cx="328" cy="110" r="36" fill="#1d4ed8"/>
+   <circle cx="328" cy="110" r="36" fill="#2A0E28"/>
    <circle cx="328" cy="110" r="36" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
-   <path d="M312 101h8l12-10v38l-12-10h-8z" fill="#fff"/>
-   <path d="M372 94a23 23 0 0 1 0 32M384 82a38 38 0 0 1 0 56" fill="none" stroke="#ffd400" stroke-width="5" stroke-linecap="round"/>
+   <path d="M312 101h8l12-10v38l-12-10h-8z" fill="#0DC2A8"/>
+   <path d="M372 94a23 23 0 0 1 0 32M384 82a38 38 0 0 1 0 56" fill="none" stroke="#0DC2A8" stroke-width="5" stroke-linecap="round"/>
   </svg>
  </div>
  <h1 data-t="startTitle">Сфотографируй задание и обведи текст рамкой</h1>
@@ -192,7 +192,7 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
 
 <style>
 .hint{font-size:16px;margin:14px 0 12px;line-height:1.45}
-.stageWrap{background:#0e1014;padding:14px 12px;display:flex;justify-content:center}
+.stageWrap{background:#1E0C1C;padding:14px 12px;display:flex;justify-content:center}
 .stage{position:relative;display:inline-block;max-width:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:6px;line-height:0;cursor:crosshair}
 .stage canvas{display:block;max-width:100%;max-height:56vh;width:auto;height:auto}
 .box{position:absolute;border:3px solid var(--mark);border-radius:4px;box-shadow:0 0 0 100vmax rgba(8,10,16,.55);cursor:move}
@@ -206,7 +206,7 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
 .busy{margin-top:16px}
 .busy p{margin:8px 0 0;color:var(--mut)}
 .bar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
-.bar i{display:block;height:100%;width:0;background:var(--pen);border-radius:5px;transition:width .25s}
+.bar i{display:block;height:100%;width:0;background:var(--pen-ink);border-radius:5px;transition:width .25s}
 .bar.ind i{width:35%;animation:ind 1.3s ease-in-out infinite}
 @keyframes ind{from{transform:translateX(-110%)}to{transform:translateX(300%)}}
 </style>
@@ -235,20 +235,20 @@ details.ocrset .sumval{color:var(--mut);font-weight:500}
 .sizes button{min-width:52px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-family:Andika,sans-serif;cursor:pointer}
 .fonts{display:flex;gap:6px}
 .fonts button{min-width:58px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;line-height:1;cursor:pointer;padding:0 10px}
-.fonts button[aria-checked=true]{border-color:var(--pen);box-shadow:inset 0 0 0 1.5px var(--pen);color:var(--pen)}
+.fonts button[aria-checked=true]{border-color:var(--pen-ink);box-shadow:inset 0 0 0 1.5px var(--pen-ink);color:var(--pen-ink)}
 .fonts .f-andika{font-family:Andika,sans-serif}.fonts .f-dys{font-family:OpenDyslexic,sans-serif;font-size:17px}
 .tints{display:flex;gap:8px;align-items:center}
 .tints button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);cursor:pointer;padding:0}
-.tints button[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pen)}
-.paper{--fs:26px;background:#fff;color:#16181d;border-radius:18px;padding:22px 20px;font:400 var(--fs)/1.75 Andika,"Golos Text",system-ui,sans-serif;letter-spacing:.02em;word-spacing:.12em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.tints button[aria-checked=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pen-ink)}
+.paper{--fs:26px;background:#fff;color:#22131F;border-radius:18px;padding:22px 20px;word-break:break-word;overflow-wrap:anywhere;font:400 var(--fs)/1.75 Andika,"Golos Text",system-ui,sans-serif;letter-spacing:.02em;word-spacing:.12em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .paper.dys{font-family:OpenDyslexic,Andika,system-ui,sans-serif;font-size:calc(var(--fs) * .88);line-height:1.7;letter-spacing:0;word-spacing:0}
 .paper p{margin:0 0 .9em}.paper p:last-child{margin:0}
 .txt .s{border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
-.txt .s.on{background:rgba(29,78,216,.13)}
+.txt .s.on{background:var(--sent)}
 .txt .w{border-radius:4px;cursor:pointer}
 .txt .w.on{background:var(--mark);box-shadow:0 0 0 3px var(--mark)}
-.txt .empty{color:#596073;font-family:"Golos Text",sans-serif;font-size:18px}
-.paper textarea{display:block;width:100%;min-height:44vh;font:inherit;line-height:1.5;color:#16181d;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);border-radius:12px;padding:12px;resize:vertical}
+.txt .empty{color:#6E5A6A;font-family:"Golos Text",sans-serif;font-size:18px}
+.paper textarea{display:block;width:100%;min-height:44vh;font:inherit;line-height:1.5;color:#22131F;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);border-radius:12px;padding:12px;resize:vertical}
 .tip{color:var(--mut);font-size:15px;margin:10px 0 16px}
 details.voice{border:1.5px solid var(--line);border-radius:14px;padding:0 14px}
 details.voice summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer}
@@ -265,7 +265,7 @@ details.voice select{width:100%;min-height:48px;border-radius:12px;border:1.5px 
 .transport{display:flex;justify-content:center;align-items:center;gap:26px}
 .round{width:58px;height:58px;border-radius:50%;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .round svg{width:26px;height:26px}
-.round.play{width:78px;height:78px;background:var(--pen);color:var(--on-pen);border:0;box-shadow:0 6px 18px rgba(29,78,216,.35)}
+.round.play{width:78px;height:78px;background:var(--pen);color:var(--on-pen);border:0}
 .round.play svg{width:36px;height:36px}
 @media (min-width:700px){.player .wrap{grid-template-columns:minmax(0,1fr) auto;align-items:center}.transport{order:2}}
 @media (max-width:380px){.speeds .lbl{display:none}}
@@ -1107,19 +1107,19 @@ function nWorker(){
 /* ask the worker to get the current language's voice ready (download once, then from the device) */
 function nLoad(){if(!nw)return;const v=voiceInfo();if(nLoaded===v.id)return;nLoaded=v.id;nReady=nVoiceReady===v.id;nPrep=false;nProg=null;nw.postMessage({type:'load',voice:v});renderNState()}
 function restartWorker(){const pend=[...nJobs.values()];try{nw.terminate()}catch(x){}nw=null;nReady=false;nPrep=false;nLoaded='';nVoiceReady='';nJobs.clear();nWorker();
-  for(const j of pend){const id='j'+(++nSeq);nJobs.set(id,j);nw.postMessage({type:'speak',id,text:j.text,voice:j.voice,speed:j.speed})}}
-function nSynth(text,speed){
-  const voice=voiceInfo(),key=[voice.id,speed,text].join('|');
+  for(const j of pend){const id='j'+(++nSeq);nJobs.set(id,j);nw.postMessage({type:'speak',id,text:j.text,voice:j.voice,speed:j.speed,lead:j.lead})}}
+function nSynth(text,speed,lead){
+  const voice=voiceInfo(),key=[voice.id,speed,text,lead||0].join('|');
   if(nCache.has(key))return nCache.get(key);
   const id='j'+(++nSeq);
-  const p=new Promise((resolve,reject)=>nJobs.set(id,{resolve,reject,key,text,voice,speed}));
+  const p=new Promise((resolve,reject)=>nJobs.set(id,{resolve,reject,key,text,voice,speed,lead}));
   nCache.set(key,p);p.catch(()=>{});
-  nWorker();nLoad();nw.postMessage({type:'speak',id,text,voice,speed});
+  nWorker();nLoad();nw.postMessage({type:'speak',id,text,voice,speed,lead});
   if(nCache.size>200){const k0=nCache.keys().next().value,old=nCache.get(k0);nCache.delete(k0);old.then(u=>URL.revokeObjectURL(u),()=>{})}
   return p;
 }
 /* drop queued sentences that are no longer needed (after a jump), keep the ones named */
-function nKeep(texts,speed){if(!nw)return;const vid=voiceId(),want=new Set(texts.map(x=>[vid,speed,x].join('|')));const keep=[];for(const [id,j] of nJobs)if(want.has(j.key))keep.push(id);nw.postMessage({type:'cancel',keep})}
+function nKeep(texts,speed){if(!nw)return;const vid=voiceId(),want=new Set(texts.map(x=>[vid,speed,x,0].join('|')));const keep=[];for(const [id,j] of nJobs)if(want.has(j.key))keep.push(id);nw.postMessage({type:'cancel',keep})}
 function nWarm(){if(!neuralVoice()||!S.length)return;nWorker();nSynth(S[0].text,rate);if(S[1])nSynth(S[1].text,rate)}
 function nErr(e){const m=String(e&&e.message||'');return /fetch|network|load|404|Failed/i.test(m)?t('nNet'):t('nOther')}
 function nFailed(e){console.error(e);nBroken=true;playing=false;nWaiting=false;stopRaf();mark(null,null);updatePlay();renderSegs();renderVoices();renderNState();err('#voiceErr',t('nFail').replace('{e}',nErr(e)))}
@@ -1204,6 +1204,10 @@ function play(from){
 $('#bPlay').addEventListener('click',()=>{if(editing)toggleEdit();if(playing)pause();else play(cur)});
 $('#bPrev').addEventListener('click',()=>{const n=Math.max(0,cur-1);if(playing)play(n);else{cur=n;mark(n,null)}});
 $('#bNext').addEventListener('click',()=>{if(!S.length)return;const n=Math.min(S.length-1,cur+1);if(playing)play(n);else{cur=n;mark(n,null)}});
+/* a tapped word is said slowly and clearly, the way a teacher says one word, not at reading pace.
+   Short words need more stretching than long ones to be heard. The full stop gives it the falling tone of a finished word. */
+function wordSpeed(w){const n=w.replace(/[^\p{L}\p{N}]/gu,'').length;return Math.min(rate,n<=3?.45:n<=6?.55:.65)}
+function wordText(w){return w+'.'}
 $('#txt').addEventListener('click',e=>{
   const w=e.target.closest('.w');if(!w||(!synth&&!neuralVoice()))return;
   const si=+w.dataset.s,wi=+w.dataset.w,word=w.textContent.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'');if(!word)return;
@@ -1212,10 +1216,10 @@ $('#txt').addEventListener('click',e=>{
   const clear=()=>{if(g===gen&&wOn){wOn.classList.remove('on');wOn=null}};
   if(neuralVoice()){
     unlockAudio();
-    nSynth(word,Math.min(rate,1)).then(url=>{if(g!==gen)return;au.onended=clear;au.src=url;return au.play()}).catch(e=>{if(g===gen&&!(e&&e.dropped))nFailed(e)});
+    nSynth(wordText(word),wordSpeed(word),.1).then(url=>{if(g!==gen)return;au.onended=clear;au.src=url;return au.play()}).catch(e=>{if(g===gen&&!(e&&e.dropped))nFailed(e)});
     return;
   }
-  const u=utter(word,Math.min(rate,1));u.onend=u.onerror=clear;
+  const u=utter(wordText(word),Math.min(rate,.6));u.onend=u.onerror=clear;
   setTimeout(()=>{if(g===gen)synth.speak(u)},was?90:0);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});

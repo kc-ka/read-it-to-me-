@@ -277,7 +277,7 @@ function toIds(phonemes, map) {
   ids.push(id('$') ?? 2);
   return ids;
 }
-async function synth({ text, voice, speed }) {
+async function synth({ text, voice, speed, lead }) {
   const [v, phon] = await Promise.all([loadVoice(voice), loadPhonemizer(() => {})]);
   const c = v.config, inf = c.inference || {}, rate = (c.audio && c.audio.sample_rate) || 22050;
   const lang = (c.espeak && c.espeak.voice) || 'en-us';
@@ -299,8 +299,9 @@ async function synth({ text, voice, speed }) {
     waves.push(out.output.data);
   }
   if (!waves.length) waves.push(new Float32Array(Math.round(rate * 0.2)));
-  const gap = Math.round(rate * 0.2 / (speed || 1)), len = waves.reduce((a, w) => a + w.length, 0) + gap * (waves.length - 1);
-  const pcm = new Float32Array(len); let o = 0;
+  // lead: a moment of silence first, so a short word isn't clipped while the phone's speaker wakes up
+  const pre = Math.round(rate * (lead || 0)), gap = Math.round(rate * 0.2 / (speed || 1)), len = pre + waves.reduce((a, w) => a + w.length, 0) + gap * (waves.length - 1);
+  const pcm = new Float32Array(len); let o = pre;
   waves.forEach((w, i) => { pcm.set(w, o); o += w.length + (i < waves.length - 1 ? gap : 0); });
   return { pcm, rate, ms: Math.round(performance.now() - t0), phonemes: parts.map(x => x.join('')).join(' ') };
 }
