@@ -1,11 +1,11 @@
 // Offline support for «Прочитай мне».
 // The page itself is fetched from the network first (so updates arrive), everything else comes from the cache first.
 // When you change any file, bump VERSION so devices pick up the new copy.
-const VERSION = 'prochitai-v13';
+const VERSION = 'prochitai-v14';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'tess/tesseract.min.js', 'tess/worker.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/icon-512-maskable.png',
   'fonts/andika-latin-400-normal.woff2', 'fonts/andika-latin-700-normal.woff2',
   'fonts/andika-cyrillic-400-normal.woff2', 'fonts/andika-cyrillic-700-normal.woff2',
   'fonts/golos-text-latin-400-normal.woff2', 'fonts/golos-text-latin-600-normal.woff2', 'fonts/golos-text-latin-700-normal.woff2',
